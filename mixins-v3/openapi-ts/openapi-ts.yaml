@@ -4,6 +4,7 @@ kind: mixin
 displayName: openapi-typescript / openapi-fetch docs
 description: >
   Adds access to the openapi-ts docs site.
+version: "1.0.0"
 
 capabilities:
   - type: com.docker.sandbox/network-policy@1

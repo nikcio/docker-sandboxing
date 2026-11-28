@@ -19,6 +19,7 @@ description: >
   from the sandbox-local copy (warning + short pause), direct mode
   refuses to start when one exists. No network rules; capability
   egress comes from the other mixins.
+version: "1.0.0"
 
 capabilities:
   - type: com.docker.sandbox/lifecycle@1

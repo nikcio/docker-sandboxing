@@ -6,6 +6,7 @@ description: >
   GitHub Copilot model provider for OpenCode: merges the provider config
   into the global opencode config (opencode.json(c)) at startup and allows
   the network egress the OAuth device-flow sign-in needs.
+version: "1.0.0"
 
 capabilities:
   - type: com.docker.sandbox/lifecycle@1

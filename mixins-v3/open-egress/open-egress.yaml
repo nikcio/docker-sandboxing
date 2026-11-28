@@ -4,6 +4,7 @@ kind: mixin
 displayName: Open egress (all domains)
 description: >
   Adds an allow all network policy.
+version: "1.0.0"
 
 capabilities:
   # The install list is wide too: with all egress open at runtime, an
