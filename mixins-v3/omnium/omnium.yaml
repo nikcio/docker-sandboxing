@@ -4,6 +4,7 @@ kind: mixin
 displayName: Omnium (omnium.no)
 description: >
   Adds support for calling the Omnium API.
+version: "1.0.0"
 
 capabilities:
   - type: com.docker.sandbox/credential@1

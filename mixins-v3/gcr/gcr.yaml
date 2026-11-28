@@ -5,6 +5,7 @@ displayName: Google Container Registry
 description: >
   Network rules so the in-sandbox Docker engine can pull base images and
   build containers.
+version: "1.0.0"
 
 capabilities:
   - type: com.docker.sandbox/network-policy@1

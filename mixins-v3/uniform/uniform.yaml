@@ -5,6 +5,7 @@ displayName: Uniform (uniform.app)
 description: >
   Adds Uniform API key injection and network rules for the Uniform dashboard,
   Management API, and Edge Delivery API.
+version: "1.0.0"
 
 capabilities:
   - type: com.docker.sandbox/credential@1

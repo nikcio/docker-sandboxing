@@ -47,6 +47,7 @@ args:
       Repositories to clone, one owner/repo per line (whitespace
       separated also works), e.g. "owner/api owner/docs". Empty = clone
       nothing.
+version: "1.0.0"
 
 capabilities:
   - type: com.docker.sandbox/lifecycle@1

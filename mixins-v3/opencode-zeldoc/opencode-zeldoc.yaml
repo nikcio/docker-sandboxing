@@ -7,6 +7,7 @@ description: >
   provider + plugin config into the global opencode config
   (opencode.json(c)) at startup, a default "high" model variant (seeded
   into the opencode state file), and network rules for the Zeldoc hosts.
+version: "1.0.0"
 
 capabilities:
   - type: com.docker.sandbox/credential@1
