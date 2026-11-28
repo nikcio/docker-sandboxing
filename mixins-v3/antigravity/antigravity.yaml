@@ -1,0 +1,44 @@
+# syntax=docker/sandbox-kit:3
+schemaVersion: "3"
+kind: mixin
+displayName: Google Antigravity
+description: >
+  Network rules so the Google Antigravity app/IDE can connect to the
+  sandbox over SSH: remote server downloads, the agent backend, and the
+  extension marketplace.
+
+capabilities:
+  - type: com.docker.sandbox/network-policy@1
+    config:
+      runtime:
+        allow:
+          # Remote server + language server downloads on first connect and
+          # on updates (edgedl/antigravity/... and
+          # edgedl/release2/j0qc3/antigravity/... paths); CLI binaries.
+          - edgedl.me.gvt1.com:443
+
+          # Agent backend — the default endpoint of the bundled Antigravity
+          # extension (the extension host runs inside the sandbox on a
+          # remote connection).
+          - cloudcode-pa.googleapis.com:443
+
+          # Feedback + telemetry logging endpoints of the bundled extension.
+          - feedback-pa.googleapis.com:443
+          - firebaselogging-pa.googleapis.com:443
+          - csp.withgoogle.com:443
+
+          # Extension marketplace (product.json extensionsGallery); on a
+          # remote connection workspace extensions install inside the
+          # sandbox.
+          - open-vsx.org:443
+
+          # Antigravity-public artifacts (app/CLI downloads served from
+          # Google Cloud Storage).
+          - storage.googleapis.com:443
+
+          # CLI install script + docs, for installing the Antigravity CLI
+          # inside the sandbox (antigravity.google/cli/install.sh).
+          - antigravity.google:443
+
+          # The CLI's auto-updater (Cloud Run).
+          - antigravity-cli-auto-updater-974169037036.us-central1.run.app:443

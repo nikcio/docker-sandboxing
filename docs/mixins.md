@@ -29,6 +29,7 @@ Leave the argument out (or empty) and the install resolves the latest release wh
 
 | Mixin | Adds |
 | ----- | ---- |
+| `antigravity` | Google Antigravity remote connection: egress for the remote server download (edgedl.me.gvt1.com), the agent backend (cloudcode-pa.googleapis.com), Open VSX extension installs, and the Antigravity CLI — so the Antigravity app/IDE can connect to the sandbox over SSH |
 | `opencode` | OpenCode itself: the OpenCode CLI baked into the mixin image at build (`opencodeVersion` arg, empty = latest), permissive OpenCode config (edit/bash/webfetch allowed, because the sandbox is the isolation boundary) dropped into the global config layer, the combined provider config (`OPENCODE_CONFIG` merge), and the locale env. Provider mixins (`opencode-zeldoc`, `opencode-copilot`) also work without it |
 | `env-guard` | Workspace `.env` guard: removes `.env` files (clone mode) or refuses to start (direct mode). Optional, but the examples compose it |
 | `opencode-zeldoc` | Zeldoc.ai model provider (proxy-managed key, provider config merged into the global opencode config, Zeldoc hosts) |
