@@ -1,36 +1,24 @@
 # syntax=docker/dockerfile:1
-FROM debian:bookworm-slim AS build
 
-ARG GO_VERSION_ARG
+# The official Go image is multi-arch: BuildKit resolves the variant
+# matching every target platform. `1` tracks the newest stable Go 1.x on
+# the bookworm channel; a version pin (`1.25`, `1.25.4`) selects that tag.
+ARG GO_VERSION_ARG=1
+FROM golang:${GO_VERSION_ARG}-bookworm AS build
 
 RUN set -e; \
-    install -m 0755 -d /var/lib/apt/sbx-install-lists; \
-    export DEBIAN_FRONTEND=noninteractive; \
-    { apt-get -o Dir::State::lists=/var/lib/apt/sbx-install-lists update -qq || true; }; \
-    apt-get -o Dir::State::lists=/var/lib/apt/sbx-install-lists install -y -qq --no-install-recommends ca-certificates curl xz-utils; \
-    GO_VERSION="${GO_VERSION_ARG}"; \
-    if [ -z "${GO_VERSION}" ]; then \
-      GO_VERSION="$(curl -fsSL 'https://go.dev/VERSION?m=text' | head -n 1)"; \
-    fi; \
-    curl -fsSL "https://go.dev/dl/${GO_VERSION}.linux-$(dpkg --print-architecture).tar.gz" -o /tmp/sbx-go.tgz; \
-    tar -C /opt -xzf /tmp/sbx-go.tgz; \
-    rm -f /tmp/sbx-go.tgz; \
-    ln -sf /opt/go/bin/go /usr/local/bin/go; \
-    ln -sf /opt/go/bin/gofmt /usr/local/bin/gofmt; \
+    install -m 0755 -d /out/usr/local/bin; \
+    cp -a /usr/local/go /out/usr/local/go; \
+    # The PATH links stay symlinks: the go binary finds GOROOT through its
+    # executable path, so a dereferenced copy under /usr/local/bin runs but
+    # cannot locate its toolchain ("go: cannot find GOROOT directory") —
+    # it must stay a symlink to /usr/local/go/bin/go.
+    ln -s /usr/local/go/bin/go /out/usr/local/bin/go; \
+    ln -s /usr/local/go/bin/gofmt /out/usr/local/bin/gofmt; \
     go version
 
-# Stage the PATH links as symlinks (cp -P keeps them): the go binary finds
-# GOROOT through its executable path, so a dereferenced copy under
-# /usr/local/bin runs but cannot locate its toolchain ("go: cannot find
-# GOROOT directory") — it must stay a symlink to /opt/go/bin/go. A plain
-# COPY of the link itself would dereference it, hence the directory COPY.
-RUN install -m 0755 -d /out/go-bin; \
-    cp -P /usr/local/bin/go /usr/local/bin/gofmt /out/go-bin/
-
 FROM scratch
-
-COPY --from=build /opt/go /opt/go
-COPY --from=build /out/go-bin/ /usr/local/bin/
+COPY --from=build /out/ /
 
 # `go install` results on PATH. GOBIN is left at Go's default, $HOME/go/bin
 # (the v2 mixin added the same entry); nothing is claimed in the agent home,

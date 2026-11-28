@@ -10,21 +10,21 @@ description: >
 
 args:
   codegenVersion:
-    default: ""
-    pattern: '^$|^[0-9]+(\.[0-9]+)*$'
-    description: Nikcio.OpenApiCodeGen version to install (empty = latest)
+    default: "latest"
+    pattern: '^(latest|[0-9]+(\.[0-9]+)*)$'
+    description: Nikcio.OpenApiCodeGen version to install
     buildArg: CODEGEN_VERSION_ARG
   dotnetVersion:
-    default: ""
-    pattern: '^$|^[0-9]+\.[0-9]+\.[0-9]+$'
-    description: .NET SDK version to install (empty = latest)
+    default: "10.0"
+    pattern: '^(latest|[0-9]+\.[0-9]+(\.[0-9]+)*)$'
+    description: .NET SDK version — an official sdk image tag (`10.0` = current LTS channel, `latest`, or a full SDK version)
     buildArg: DOTNET_VERSION_ARG
 
-# The installs resolve "latest" at build, so the exact version is not
-# knowable ahead of the build: provides the primary tool unversioned and
-# lets the descriptor's version fallback answer version-constrained
-# requires (SPEC-v3 5.2: an unversioned provide only matches
-# unconstrained requires).
+# The installs resolve the pinned tags (defaults `latest` / `10.0`) at
+# build, so the exact version is not knowable ahead of the build: provides
+# the primary tool unversioned and lets the descriptor's version fallback
+# answer version-constrained requires (SPEC-v3 5.2: an unversioned provide
+# only matches unconstrained requires).
 provides:
   - nikcio-openapi-codegen
 

@@ -25,7 +25,7 @@ kits:
 
 | Arg | Default | Description |
 | --- | ------- | ----------- |
-| `herdrVersion` | *(empty = latest)* | Herdr release to install, with or without the leading `v` |
+| `herdrVersion` | `latest` | Herdr release to install, with or without the leading `v` |
 
 Args resolve when the image builds; pass them with an `args:` entry on
 the mixin's `kits:` line.
@@ -38,7 +38,9 @@ the mixin's `kits:` line.
   installer verifies the SHA-256 checksum of the downloaded binary
   against the release manifest. A pinned `herdrVersion` skips the
   installer and downloads the release binary from GitHub releases
-  directly (x86_64/aarch64).
+  directly, mapped from BuildKit's `TARGETARCH` (`amd64` → `x86_64`,
+  `arm64` → `aarch64`; other platforms fail the build with a clear
+  error).
 - **Updates.** `herdr update` works inside the sandbox: it downloads new
   releases from GitHub releases (covered by the network rules).
 

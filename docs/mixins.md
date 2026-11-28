@@ -37,13 +37,13 @@ Leave the argument out (or empty) and the install resolves the latest release wh
 | `repo-clone` | Clones extra GitHub repositories (from the `repositories` kit argument) into the workspace at creation, via the built-in proxy-managed `github` credential; repos the token cannot access are skipped with a warning (see the mixin's README) |
 | `uniform` | Uniform DXP egress: docs site, dashboard + Management API (uniform.app), Edge Delivery API (uniform.global, incl. EU + image CDN), proxy-managed `x-api-key` auth (see [uniform-api-key.md](uniform-api-key.md)) |
 | `omnium` | Omnium OMS/e-commerce egress: REST API hosts (production/test/dev, each with Swagger), tech docs, proxy-managed `Authorization: Bearer` auth (see [omnium-api-key.md](omnium-api-key.md)) |
-| `node` | Node.js toolchain (nvm-managed Node + pnpm, baked into the mixin image at build) + npm ecosystem egress: nodejs.org (nvm), npm registry (pnpm/npm/npx), pnpm.io docs; pnpm installs gated to versions published ≥24h ago |
+| `node` | Node.js toolchain (official multi-arch Node image + pnpm, baked into the mixin image at build) + npm ecosystem egress: npm registry (pnpm/npm/npx), pnpm.io docs; pnpm installs gated to versions published ≥24h ago |
 | `openapi-ts` | openapi-ts.dev docs egress for the openapi-typescript + openapi-fetch packages |
-| `dotnet` | .NET/NuGet egress + telemetry opt-out; the .NET SDK (official install script) baked into the mixin image at build |
+| `dotnet` | .NET/NuGet egress + telemetry opt-out; the .NET SDK (official multi-arch SDK image) baked into the mixin image at build |
 | `nikcio-openapi-codegen` | Installs the openapi-code-generator .NET global tool (`Nikcio.OpenApiCodeGen`, the `openapi-codegen` CLI) + openapi.nikcio.com docs egress; needs `dotnet`; ensures the SDK first |
 | `python` | PyPI index + package files egress (uv/pip) + python.org docs; Python, pip, and uv ship with the base image, so this mixin installs nothing |
 | `go` | Go toolchain (official toolchain, baked into the mixin image at build) + egress: module proxy + checksum DB (`go get`/`go install`, GOTOOLCHAIN toolchain downloads), dl.google.com (go.dev/dl artifacts), go.dev/golang.org docs |
-| `rust` | Rust toolchain (rustup-managed, baked into the mixin image at build) + egress: crates.io index/API + package CDN (cargo), static.rust-lang.org (rustup), sh.rustup.rs (installer), rust-lang.org + docs.rs docs |
+| `rust` | Rust toolchain (rustup-managed, baked into the mixin image at build) + egress: crates.io index/API + package CDN (cargo), static.rust-lang.org (rustup), rust-lang.org + docs.rs docs |
 | `docker-hub` | Docker Hub registry egress for the in-sandbox Docker engine |
 | `gcr` | Google Container Registry egress for the in-sandbox Docker engine |
 | `ghcr` | GitHub Container Registry egress for the in-sandbox Docker engine |

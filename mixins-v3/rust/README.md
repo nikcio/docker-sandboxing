@@ -24,7 +24,7 @@ docker buildx build -f mixins-v3/rust/rust.yaml -t my/rust-mixin:dev mixins-v3/r
 
 | Arg | Default | Description |
 | --- | ------- | ----------- |
-| `rustVersion` | *(empty = stable)* | rustup toolchain (`stable`, `beta`, `nightly`, or full version) |
+| `rustVersion` | `stable` | rustup toolchain (`stable`, `beta`, `nightly`, or full version) |
 | `profile` | `default` | rustup profile (`minimal`, `default`, `complete`) |
 
 ## How it works
@@ -33,6 +33,8 @@ docker buildx build -f mixins-v3/rust/rust.yaml -t my/rust-mixin:dev mixins-v3/r
   `CARGO_HOME=/opt/cargo`, installing the requested toolchain (stable by
   default) plus `rust-analyzer`, with the profile settable via the
   `profile` arg — the `default` profile includes rustfmt and clippy.
+  rustup resolves the toolchain itself and picks the platform's binaries,
+  so the mixin is multi-arch with no per-arch logic.
   Every rustup proxy in the cargo bin directory is linked onto
   `/usr/local/bin`, and a `/etc/profile.d/` script exports `RUSTUP_HOME`/
   `CARGO_HOME`, so `rustup update` and `rustup toolchain install` in login
@@ -46,7 +48,5 @@ docker buildx build -f mixins-v3/rust/rust.yaml -t my/rust-mixin:dev mixins-v3/r
 info`; the wildcard covers `index.crates.io`, the sparse index cargo
 uses), `static.crates.io` (package files on the crates.io CDN),
 `static.rust-lang.org` (rustup toolchain + component downloads, `rustup
-update`), `sh.rustup.rs` + `raw.githubusercontent.com` (rustup installer
-short link + its redirect target), `rust-lang.org` + wildcard (docs and
-release info), `docs.rs` (crate docs). No install-phase grant: the
-toolchain is baked at build.
+update`), `rust-lang.org` + wildcard (docs and release info), `docs.rs`
+(crate docs). No install-phase grant: the toolchain is baked at build.
