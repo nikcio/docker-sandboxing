@@ -69,7 +69,7 @@ Full walkthrough (prerequisites, first run, daily use): [docs/getting-started.md
 | `env-guard` | workspace `.env` guard: removes `.env` files (clone mode) or refuses to start (direct mode) | optional |
 | `opencode-zeldoc` | Zeldoc.ai model provider (proxy-managed key, config, hosts) | none |
 | `opencode-copilot` | GitHub Copilot model provider (device-flow sign-in, provider config merged into the global opencode config, hosts) | none |
-| `github-cli` | GitHub CLI (`gh`) + git identity; auth rides the built-in agent's proxy-managed `github` credential | none |
+| `github-cli` | git identity lock + GitHub egress (`gh` ships with the base image); auth rides the built-in agent's proxy-managed `github` credential | none |
 | `repo-clone` | clones extra GitHub repos (from the `repositories` kit argument) into the workspace at creation, via the built-in `github` credential; inaccessible repos are skipped | needs `github-cli` |
 | `uniform` | Uniform DXP egress: docs, dashboard + Management API, Edge Delivery API (incl. EU + image CDN), proxy-managed `x-api-key` | none |
 | `omnium` | Omnium OMS/e-commerce API egress (proxy-managed bearer token) | none |
@@ -122,9 +122,10 @@ The sandboxes run Docker's built-in agents (e.g. `agent: opencode`, on Docker's
 [`docker/sandbox-templates:opencode-docker`](https://docs.docker.com/ai/sandboxes/)
 image). No images are published from this repo, and there are no kits. Each
 mixin owns its own tools, locale env, and network rules; stack toolchains
-(Node, .NET, Python, Go, Rust) are baked into the mixin images at build via
+(Node, .NET, Go, Rust) are baked into the mixin images at build via
 the `mixins-v3/<stack>` mixins, so every sandbox starts with the toolchain
-present.
+present. Python, pip, uv, and gh ship with the base image; the `python`
+and `github-cli` mixins add only egress and hooks for them.
 
 ### Working on the repo
 

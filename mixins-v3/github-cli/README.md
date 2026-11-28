@@ -1,41 +1,26 @@
 # github-cli (v3)
 
-GitHub CLI (`gh`) baked into the mixin layer at image build, with gh and
-git-over-HTTPS egress plus a startup hook that locks the git committer
-identity to the owner of the github credential. The sandbox network
-policy is deny by default, so `gh` and git-over-HTTPS fail until these
-hosts are allowed.
+GitHub egress plus a startup hook that locks the git committer identity
+to the owner of the github credential. The sandbox network policy is deny
+by default, so `gh` and git-over-HTTPS fail until these hosts are
+allowed. `gh` itself ships with the base image — this mixin does not
+install it.
 
 ## Build / use
 
-```bash
-docker buildx build -f mixins-v3/github-cli/github-cli.yaml -t my/gh-mixin:dev mixins-v3/github-cli/
-sbx run <agent> . --kit ./mixins-v3/github-cli   # or the published image reference
-```
-
-In a project's `sbxenv.yaml`, add the mixin to the `kits:` list (pin
+Add the mixin to the `kits:` list in your project's `sbxenv.yaml` (pin
 `&ref=<tag>` to a release, as the examples do):
 
 ```yaml
 kits:
-  - git+https://github.com/nikcio/docker-sandboxing.git#dir=mixins-v3/github-cli   # GitHub CLI + auth
+  - git+https://github.com/nikcio/docker-sandboxing.git#dir=mixins-v3/github-cli   # git identity + GitHub auth
 ```
 
-## Build args
-
-| Arg | Default | Description |
-| --- | ------- | ----------- |
-| `ghVersion` | *(empty = latest apt package)* | gh version (`MAJOR[.MINOR[.PATCH]]`) |
-
-Args resolve when the image builds; pass them with an `args:` entry on
-the mixin's `kits:` line.
+For local development, point `--kit` at the directory instead:
+`sbx run <agent> . --kit ./mixins-v3/github-cli`.
 
 ## How it works
 
-- **Install.** At image build, gh is installed from the official
-  `cli.github.com` apt repository (a no-op on bases that already ship
-  gh). The apt repo definition and keyring ship in the layer, so
-  `apt upgrade` inside the sandbox keeps updating gh.
 - **Credential.** Comes from the built-in agent kit (`opencode`,
   `shell`, `docker-agent`), which declares the proxy-managed `github`
   service. The sandbox only sees a sentinel `GH_TOKEN` placeholder; the
@@ -69,8 +54,5 @@ the mixin's `kits:` line.
 
 | Domain | Why |
 | ------ | --- |
-| `cli.github.com` | gh apt repo (package + keyring are baked at build; kept for `apt-get upgrade` runs inside the sandbox) |
 | `github.com`, `*.github.com` | `gh` API calls, git-over-HTTPS, gists |
 | `*.githubusercontent.com` | Raw content, avatars, release assets |
-
-No install-phase grant: the install is baked at build.
