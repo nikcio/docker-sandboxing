@@ -108,8 +108,6 @@ Everything below is for developing the mixins in this repo.
 │   └── <area>/                       # one single-purpose premade mixin per area (kind: mixin):
 │   │                                 #   network rules, env vars, credentials, baked-in tools,
 │   │                                 #   composed explicitly at launch (--kit flags or kits: list)
-├── mixins/                           # deprecated v2-format tree, kept only for the
-│                                     #   migration window (see docs/migrating-from-v2-kits.md)
 ├── examples/*.sbxenv.yaml            # consumer environment examples (one per stack),
 │                                     #   composing this repo's mixins
 ├── docs/                             # user guides (see above)
