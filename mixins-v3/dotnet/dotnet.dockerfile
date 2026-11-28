@@ -18,6 +18,10 @@ RUN set -e; \
     # with "[/usr/local/bin/host/fxr] does not exist".
     ln -s /opt/dotnet/dotnet /out/usr/local/bin/dotnet; \
     install -m 0755 -d /out/opt/dotnet/tools; \
+    # Ship ICU from the SDK stage: the sandbox base may not have libicu
+    # installed, and .NET aborts at startup without it unless invariant mode
+    # is forced. --parents keeps the triplet-specific directory.
+    cp -a --parents /usr/lib/*/libicu*.so.* /out/; \
     DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 dotnet --version
 
 FROM scratch

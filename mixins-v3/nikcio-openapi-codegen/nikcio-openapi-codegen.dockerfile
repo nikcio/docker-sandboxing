@@ -22,6 +22,10 @@ RUN set -e; \
     # cannot find /opt/dotnet's hostfxr.
     ln -s /opt/dotnet/dotnet /out/usr/local/bin/dotnet; \
     install -m 0755 -d /out/opt/dotnet/tools; \
+    # Ship ICU from the SDK stage: the sandbox base may not have libicu
+    # installed, and .NET aborts at startup without it unless invariant mode
+    # is forced. --parents keeps the triplet-specific directory.
+    cp -a --parents /usr/lib/*/libicu*.so.* /out/; \
     cp -a /root/.dotnet /out/opt/agent-dotnet-tools; \
     dotnet tool list --global | grep -i Nikcio.OpenApiCodeGen
 
