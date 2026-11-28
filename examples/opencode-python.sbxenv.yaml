@@ -6,8 +6,9 @@
 #    (see ../docs/mixins.md).
 # 3. Run from your project root:  sbx env run
 #
-# The python mixin owns PyPI egress for uv/pip; interpreter downloads via
-# `uv python install` ride the github-cli mixin's GitHub egress (mixins-v3/python).
+# The python mixin owns PyPI egress for uv/pip; the interpreter ships with
+# the base image, and extra interpreters via `uv python install` ride the
+# github-cli mixin's GitHub egress (mixins-v3/python).
 #
 # Full guide: ../docs/getting-started.md
 # Environment file docs: https://docs.docker.com/ai/sandboxes/configuration/environment-files/
@@ -27,7 +28,7 @@ kits:
   - git+https://github.com/nikcio/docker-sandboxing.git#dir=mixins-v3/env-guard&ref=v3.1.3              # workspace .env guard
   - git+https://github.com/nikcio/docker-sandboxing.git#dir=mixins-v3/opencode-zeldoc&ref=v3.1.3                 # Zeldoc.ai provider
   - git+https://github.com/nikcio/docker-sandboxing.git#dir=mixins-v3/github-cli&ref=v3.1.3             # git push auth (proxy-managed GitHub token)
-  - git+https://github.com/nikcio/docker-sandboxing.git#dir=mixins-v3/python&ref=v3.1.3                 # Python toolchain (PyPI egress)
+  - git+https://github.com/nikcio/docker-sandboxing.git#dir=mixins-v3/python&ref=v3.1.3                 # PyPI egress for uv/pip
   - git+https://github.com/nikcio/docker-sandboxing.git#dir=mixins-v3/docker-hub&ref=v3.1.3             # in-sandbox docker (Docker Hub registry egress)
   - git+https://github.com/nikcio/docker-sandboxing.git#dir=mixins-v3/playwright&ref=v3.1.3             # Playwright + Chromium headless shell
 # x-release-please-end-version

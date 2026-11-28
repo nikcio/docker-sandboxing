@@ -1,11 +1,11 @@
 # syntax=docker/sandbox-kit:3
 schemaVersion: "3"
 kind: mixin
-displayName: GitHub CLI
+displayName: GitHub git identity
 description: >
-  Installs the GitHub CLI (gh) as an image layer, with the egress gh and
-  git-over-HTTPS need, and a startup hook that locks the git committer
-  identity to the owner of the github credential.
+  The egress gh and git-over-HTTPS need, plus a startup hook that locks
+  the git committer identity to the owner of the github credential. gh
+  itself ships with the base image; this mixin does not install it.
 
 # No credential entry: the built-in agent kits (opencode, shell,
 # docker-agent) already declare the `github` credential, and composition
@@ -16,24 +16,7 @@ description: >
 # the VM. Register it host-side with `sbx secret set github`
 # (see ../../docs/github-pat.md).
 
-args:
-  ghVersion:
-    default: ""
-    pattern: '^$|^[0-9]+(\.[0-9]+)*$'
-    description: GitHub CLI version to install (empty = latest apt package)
-    buildArg: GH_VERSION_ARG
-
-# The installs resolve "latest" at build, so the exact version is not
-# knowable ahead of the build: provides the primary tool unversioned and
-# lets the descriptor's version fallback answer version-constrained
-# requires (SPEC-v3 5.2: an unversioned provide only matches
-# unconstrained requires).
-provides:
-  - gh
-
 version: "1.0.0"
-
-dockerfile: github-cli.dockerfile
 
 capabilities:
   # The identity lock must run as root (it writes /etc/gitconfig and
@@ -156,10 +139,6 @@ capabilities:
     config:
       runtime:
         allow:
-          # gh CLI (package + keyring are baked at build; kept for
-          # `apt-get upgrade` runs inside the sandbox)
-          - cli.github.com:443
-
           - github.com
           - "*.github.com"
           - "*.githubusercontent.com"

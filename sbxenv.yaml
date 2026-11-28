@@ -4,8 +4,8 @@ agent: shell
 
 # Dev environment for working on this repo: composes every mixin in
 # mixins-v3/ (the shell agent is a v3 workload, so v2 mixins cannot be
-# mixed in). Grouped by purpose: agent + providers, credentials, gh CLI,
-# toolchains, repo tools, guards, network, shell.
+# mixed in). Grouped by purpose: agent + providers, credentials, git
+# identity, toolchains, repo tools, guards, network, shell.
 kits:
   # OpenCode + model providers
   - ./mixins-v3/opencode
@@ -17,14 +17,15 @@ kits:
   - ./mixins-v3/ghcr
   - ./mixins-v3/mcr
   - ./mixins-v3/uniform
-  # GitHub CLI
+  # Git identity + GitHub egress
   - ./mixins-v3/github-cli
+  # Python/PyPI egress (Python, pip, uv ship with the base image)
+  - ./mixins-v3/python
   # Toolchains
   - ./mixins-v3/rust
   - ./mixins-v3/node
   - ./mixins-v3/go
   - ./mixins-v3/dotnet
-  - ./mixins-v3/python
   - ./mixins-v3/playwright
   # Repo tooling
   - ./mixins-v3/sbx
