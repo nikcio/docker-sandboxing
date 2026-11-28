@@ -1,5 +1,27 @@
 # Changelog
 
+## [4.0.0](https://github.com/nikcio/docker-sandboxing/compare/v3.1.3...v4.0.0) (2026-11-28)
+
+
+### ⚠ BREAKING CHANGES
+
+* **mixins:** node and playwright drop the nvmVersion build arg and no longer ship nvm (no runtime Node version switching); version build args now default to lts/1/10.0/latest/stable instead of empty and validate against tighter patterns.
+* **mixins:** the github-cli mixin no longer provides gh and the python mixin no longer provides uv/python; the ghVersion, pythonVersion, and uvVersion args are gone. Both now rely on the base image shipping gh, python3, pip, and uv.
+
+### Features
+
+* **mixins:** bake stack toolchains from official multi-arch images ([#218](https://github.com/nikcio/docker-sandboxing/issues/218)) ([adcbbc9](https://github.com/nikcio/docker-sandboxing/commit/adcbbc9881da8f31c5dbca807735751b73eab09c))
+* **mixins:** drop installs the base image already ships ([#216](https://github.com/nikcio/docker-sandboxing/issues/216)) ([edb35f3](https://github.com/nikcio/docker-sandboxing/commit/edb35f3da9b8b246fea973b6db5ad1b8131901f3))
+
+
+### Bug Fixes
+
+* **mixins:** keep the dotnet muxer link a symlink so hostfxr resolves ([#211](https://github.com/nikcio/docker-sandboxing/issues/211)) ([447e30e](https://github.com/nikcio/docker-sandboxing/commit/447e30ead8ce25e0c7f8065a19ea56ce97a258d0))
+* **mixins:** keep the go PATH links symlinks so GOROOT resolves ([#210](https://github.com/nikcio/docker-sandboxing/issues/210)) ([0cf09df](https://github.com/nikcio/docker-sandboxing/commit/0cf09df79d2fa734692375ae6dcdac356128a7f6))
+* **mixins:** keep the node mixin default install off pre-release versions ([#208](https://github.com/nikcio/docker-sandboxing/issues/208)) ([d8dda78](https://github.com/nikcio/docker-sandboxing/commit/d8dda7800848b53ffc3e0888eb8ee99d6f06f1e1))
+* **mixins:** keep the python interpreter links symlinks so the stdlib resolves ([#212](https://github.com/nikcio/docker-sandboxing/issues/212)) ([7da33fc](https://github.com/nikcio/docker-sandboxing/commit/7da33fcf3bed9215cb972150ec0d377576a5278e))
+* **mixins:** ship libatomic and link the node launchers into the nvm tree ([#213](https://github.com/nikcio/docker-sandboxing/issues/213)) ([615e480](https://github.com/nikcio/docker-sandboxing/commit/615e480ce00edba248b7064c54a0b16a709d8917))
+
 ## [3.1.3](https://github.com/nikcio/docker-sandboxing/compare/v3.1.2...v3.1.3) (2026-11-15)
 
 
