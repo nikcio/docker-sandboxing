@@ -24,29 +24,28 @@ docker buildx build -f mixins-v3/dotnet/dotnet.yaml -t my/dotnet-mixin:dev mixin
 
 | Arg | Default | Description |
 | --- | ------- | ----------- |
-| `dotnetVersion` | *(empty = latest)* | .NET SDK version (`MAJOR.MINOR.PATCH`) |
+| `dotnetVersion` | `10.0` | .NET SDK version — an official `sdk` image tag (`10.0` = current LTS channel, `latest`, or a full SDK version) |
 
 ## How it works
 
-- The SDK is installed by the official `dot.net/v1/dotnet-install.sh`
-  script into `/opt/dotnet` and symlinked onto `/usr/local/bin`;
-  `/opt/dotnet/tools` is added to `PATH` so global tools resolve. With no
-  `dotnetVersion`, the newest SDK on a supported channel is installed. The
-  versions resolve at build, so the image is a snapshot: rebuild to update.
+- The build stage is the official multi-arch
+  `mcr.microsoft.com/dotnet/sdk:<version>` image: BuildKit resolves the
+  amd64/arm64/... variant for every target platform, so there is no
+  install script or release-metadata scraping. The SDK tree ships in the
+  layer under `/opt/dotnet` (not the image's `/usr/share/dotnet`: a
+  mixin's layers are an overlay on an unknown base, and a distro-SDK base
+  may already own the canonical path), with `dotnet` symlinked onto
+  `/usr/local/bin` and `/opt/dotnet/tools` added to `PATH` so global
+  tools resolve. The version resolves the pinned tag (default `10.0`) at
+  build, so the image is a snapshot: rebuild to update it.
 - Image environment opts out of telemetry (`DOTNET_CLI_TELEMETRY_OPTOUT`,
   `DOTNET_NOLOGO`), skips the first-run ASP.NET developer-certificate
   generation (`DOTNET_GENERATE_ASPNET_CERTIFICATE=false`), and stops NuGet
   extracting XML doc files during restore (`NUGET_XMLDOC_MODE=skip`). A
   `/etc/profile.d/` script additionally exports `DOTNET_ROOT` for login
   shells.
-- The `aka.ms` egress rule exists because the install script resolves its
-  primary SDK download URLs by following `aka.ms` short links (it silently
-  falls back to the CDNs when they are blocked) — relevant if the script
-  is re-run in-sandbox.
 
 ## Runtime egress
 
 `nuget.org` + wildcard, `*.microsoft.com`, `*.dotnet.microsoft.com`
-(SDK download CDN), `dot.net` + wildcard (install script + feeds), `aka.ms`,
-`*.azureedge.net` (legacy download CDNs). No install-phase grant: the SDK
-is baked at build.
+(SDK download CDN). No install-phase grant: the SDK is baked at build.

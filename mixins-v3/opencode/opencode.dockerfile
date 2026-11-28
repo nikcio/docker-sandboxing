@@ -4,7 +4,6 @@ FROM debian:bookworm-slim AS build
 ARG OPENCODE_VERSION_ARG
 
 RUN set -e; \
-    if command -v opencode >/dev/null 2>&1; then exit 0; fi; \
     install -m 0755 -d /var/lib/apt/sbx-install-lists; \
     export DEBIAN_FRONTEND=noninteractive; \
     { apt-get -o Dir::State::lists=/var/lib/apt/sbx-install-lists update -qq || true; }; \

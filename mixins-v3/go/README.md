@@ -24,18 +24,24 @@ docker buildx build -f mixins-v3/go/go.yaml -t my/go-mixin:dev mixins-v3/go/
 
 | Arg | Default | Description |
 | --- | ------- | ----------- |
-| `goVersion` | *(empty = latest)* | Go version (`goMAJOR` or `goMAJOR.MINOR[.PATCH]`) |
+| `goVersion` | `1` | Go version — an official `golang` image tag (`1` = newest stable 1.x, `1.25`, `1.25.4`) |
 
 ## How it works
 
-- The official tarball for the build architecture is unpacked to `/opt/go`,
-  with `go`/`gofmt` symlinked onto `/usr/local/bin`. A `/etc/profile.d/`
-  script adds `${HOME}/go/bin` to `PATH` so `go install`ed binaries resolve
-  in login shells; nothing in the mixin claims the agent home — Go writes
-  there at the user's request.
-- The version (empty = latest, resolved from `go.dev/VERSION`) is resolved
-  at build, so the image is a snapshot: rebuild (or pin via the build arg)
-  to update it.
+- The build stage is the official `golang:<version>-bookworm` image,
+  which is multi-arch: BuildKit resolves the amd64/arm64/... variant for
+  every target platform, so there is no per-arch tarball download or
+  version scraping. The Go toolchain ships in the layer under `/opt/go`
+  (not the image's `/usr/local/go`: a mixin's layers are an overlay on an
+  unknown base, and a base image may already own the canonical path), with
+  `go`/`gofmt` symlinked onto `/usr/local/bin` (the links must stay
+  symlinks: the go binary locates its toolchain through its own
+  executable path). A `/etc/profile.d/` script adds `${HOME}/go/bin` to
+  `PATH` so `go install`ed binaries resolve in login shells; nothing in
+  the mixin claims the agent home — Go writes there at the user's
+  request.
+- The version resolves the pinned tag (default `1`) at build, so the
+  image is a snapshot: rebuild (or pin via the build arg) to update it.
 - With `GOTOOLCHAIN=auto`, `go` downloads newer toolchains as modules from
   the proxy — covered by the egress below, with `sum.golang.org` (the
   default `GOSUMDB`) verifying every module and toolchain download.

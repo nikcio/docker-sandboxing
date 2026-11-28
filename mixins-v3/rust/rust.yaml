@@ -11,9 +11,9 @@ description: >
 
 args:
   rustVersion:
-    default: ""
-    pattern: '^$|^(stable|beta|nightly|[0-9]+\.[0-9]+\.[0-9]+)$'
-    description: Rust toolchain for rustup to install (empty = stable)
+    default: "stable"
+    pattern: '^(stable|beta|nightly|[0-9]+\.[0-9]+\.[0-9]+)$'
+    description: Rust toolchain for rustup to install
     buildArg: RUST_VERSION_ARG
   profile:
     default: "default"
@@ -21,11 +21,11 @@ args:
     enum: [minimal, default, complete]
     buildArg: RUSTUP_PROFILE
 
-# The installs resolve "latest" at build, so the exact version is not
-# knowable ahead of the build: provides the primary tool unversioned and
-# lets the descriptor's version fallback answer version-constrained
-# requires (SPEC-v3 5.2: an unversioned provide only matches
-# unconstrained requires).
+# The install resolves the pinned toolchain (default `stable`) at build,
+# so the exact version is not knowable ahead of the build: provides the
+# primary tool unversioned and lets the descriptor's version fallback
+# answer version-constrained requires (SPEC-v3 5.2: an unversioned provide
+# only matches unconstrained requires).
 provides:
   - rust
 
@@ -49,12 +49,6 @@ capabilities:
           # rustup: toolchain + component downloads, `rustup update` and
           # `rustup toolchain install`
           - static.rust-lang.org:443
-
-          # rustup installer (sh.rustup.rs redirects to
-          # raw.githubusercontent.com); rustup-init binaries come from
-          # static.rust-lang.org above
-          - sh.rustup.rs:443
-          - raw.githubusercontent.com:443
 
           # Rust docs and release info for agent lookups (doc.rust-lang.org,
           # www.rust-lang.org, editions and release notes) + crate docs

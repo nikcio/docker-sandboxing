@@ -10,16 +10,16 @@ description: >
 
 args:
   goVersion:
-    default: ""
-    pattern: '^$|^go[0-9]+(\.[0-9]+)*$'
-    description: Go version to install (empty = latest)
+    default: "1"
+    pattern: '^[0-9]+(\.[0-9]+){0,2}$'
+    description: Go version — an official golang image tag (`1` = newest stable 1.x, or `1.25`, `1.25.4`)
     buildArg: GO_VERSION_ARG
 
-# The installs resolve "latest" at build, so the exact version is not
-# knowable ahead of the build: provides the primary tool unversioned and
-# lets the descriptor's version fallback answer version-constrained
-# requires (SPEC-v3 5.2: an unversioned provide only matches
-# unconstrained requires).
+# The installs resolve the pinned tag (default `1`) at build, so the exact
+# version is not knowable ahead of the build: provides the primary tool
+# unversioned and lets the descriptor's version fallback answer
+# version-constrained requires (SPEC-v3 5.2: an unversioned provide only
+# matches unconstrained requires).
 provides:
   - go
 
