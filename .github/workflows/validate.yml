@@ -14,34 +14,31 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Validate every mixin with the sandbox CLI's own artifact check.
-  # sbx (docker-sbx) comes from Docker's apt repo (see
-  # mixins/sbx/spec.yaml). `sbx kit pack` runs the same spec/artifact
-  # validation as `sbx kit validate` but fully offline — since 0.47.0,
-  # `kit validate` requires a Docker sign-in (it loads a kit policy from
-  # administrator settings), which CI does not have. pack fails without
-  # leaving an output file, so the throwaway .zip is only produced on
-  # success.
+  # Validate every mixin by building it with the kit frontend — the only
+  # full check available in CI: `sbx kit pack` doesn't fully check v3
+  # descriptors, and `sbx kit validate` requires a Docker sign-in (it
+  # loads a kit policy from administrator settings), which CI does not
+  # have.
   mixins:
-    name: Mixins (sbx kit pack)
+    name: Mixins (docker buildx build)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Install sbx (docker-sbx)
-        run: |
-          sudo install -m 0755 -d /etc/apt/keyrings
-          sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
-          echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu $(. /etc/os-release && echo "$VERSION_CODENAME") stable" | sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends docker-sbx
-          sbx version
-
       - name: Validate mixins
         run: |
-          for mixin in mixins/*/; do
-            echo "::group::sbx kit pack ${mixin}"
-            sbx kit pack "${mixin}" -o /tmp/kit-check.zip
+          for mixin in mixins-v3/*/; do
+            name="${mixin%/}"
+            name="${name##*/}"
+            echo "::group::docker buildx build ${mixin}"
+            # One scope per mixin: a shared scope overwrites its entries
+            # with the last build's cache, leaving the other 23 cold.
+            docker buildx build \
+              --cache-from type=gha,scope=mixin-${name} \
+              --cache-to type=gha,mode=min,scope=mixin-${name},ignore-error=true \
+              -f "${mixin}${name}.yaml" \
+              -t "mixin-check:${name}" \
+              "${mixin}"
             echo "::endgroup::"
           done

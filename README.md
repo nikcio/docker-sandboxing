@@ -54,6 +54,7 @@ Full walkthrough (prerequisites, first run, daily use): [docs/getting-started.md
 | [Set your Uniform API key](docs/uniform-api-key.md) | create a Uniform service-account key, register it with `sbx secret set uniform` |
 | [Set your Omnium API token](docs/omnium-api-key.md) | create an Omnium API user, mint and refresh the bearer token |
 | [Mixins](docs/mixins.md) | what each mixin adds, common sets, changing them |
+| [Migrate from the v2 kit format](docs/migrating-from-v2-kits.md) | the removed v2 `mixins/` tree: repoint `#dir=mixins/` pins to `mixins-v3/` |
 | [Project-specific config](docs/project-kit.md) | an in-project kit: project feeds, env vars, files, agent notes |
 | [Local overrides](docs/local-overrides.md) | personal settings in a gitignored `local.sbxenv.yaml`, merged over the team's `sbxenv.yaml` |
 | [Agent skills](docs/agent-skills.md) | share your host's global agent skills with the sandboxed agent (`sbx skills import`) |
@@ -108,8 +109,6 @@ Everything below is for developing the mixins in this repo.
 │   └── <area>/                       # one single-purpose premade mixin per area (kind: mixin):
 │   │                                 #   network rules, env vars, credentials, baked-in tools,
 │   │                                 #   composed explicitly at launch (--kit flags or kits: list)
-├── mixins/                           # deprecated v2-format tree, kept only for the
-│                                     #   migration window (see docs/migrating-from-v2-kits.md)
 ├── examples/*.sbxenv.yaml            # consumer environment examples (one per stack),
 │                                     #   composing this repo's mixins
 ├── docs/                             # user guides (see above)
