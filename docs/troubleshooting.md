@@ -38,6 +38,10 @@ The workspace must not contain `.env` files (secrets stay out of the sandbox):
 
 Kit/mixin spec changes apply only to new sandboxes. Recreate with `sbx rm <name>` + `sbx env run`.
 
+## A `#dir=mixins/` kit line fails to resolve
+
+The deprecated v2 mixin tree was removed from this repo. Point the `kits:` line at the v3 tree — the mixin name and the `&ref=` pin stay the same; see [migrating-from-v2-kits.md](migrating-from-v2-kits.md). Recreate the sandbox after the change (`sbx rm <name>` + `sbx env run`).
+
 ## The agent's dev server is not reachable from my host
 
 Publish the port in your `sbxenv.yaml`:

@@ -14,11 +14,11 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Validate every mixin by building it with the kit frontend. The v3
-  # descriptors (<name>.yaml) are only fully checked by a build —
-  # `sbx kit pack` accepts the v2 spec.yaml format, and `sbx kit validate`
-  # requires a Docker sign-in (it loads a kit policy from administrator
-  # settings), which CI does not have.
+  # Validate every mixin by building it with the kit frontend — the only
+  # full check available in CI: `sbx kit pack` doesn't fully check v3
+  # descriptors, and `sbx kit validate` requires a Docker sign-in (it
+  # loads a kit policy from administrator settings), which CI does not
+  # have.
   mixins:
     name: Mixins (docker buildx build)
     runs-on: ubuntu-latest
@@ -32,9 +32,11 @@ jobs:
             name="${mixin%/}"
             name="${name##*/}"
             echo "::group::docker buildx build ${mixin}"
+            # One scope per mixin: a shared scope overwrites its entries
+            # with the last build's cache, leaving the other 23 cold.
             docker buildx build \
-              --cache-from type=gha,scope=mixins \
-              --cache-to type=gha,mode=min,scope=mixins \
+              --cache-from type=gha,scope=mixin-${name} \
+              --cache-to type=gha,mode=min,scope=mixin-${name},ignore-error=true \
               -f "${mixin}${name}.yaml" \
               -t "mixin-check:${name}" \
               "${mixin}"

@@ -1,6 +1,6 @@
 # Migrating kits to the v3 kit format
 
-The v2 kit format (`schemaVersion: "2"`, the former `mixins/` tree) is removed from this repo. The v3 kit format (`schemaVersion: "3"`, the `mixins-v3/` tree) replaces it: same mixins, same purpose and behavior, with installs baked into the mixin image instead of running as create-time hooks. Environment files still pinning `#dir=mixins/<name>` no longer resolve and must be migrated to `#dir=mixins-v3/<name>`.
+The v2 kit format (`schemaVersion: "2"`, the former `mixins/` tree) is removed from this repo. The v3 kit format (`schemaVersion: "3"`, the `mixins-v3/` tree) replaces it: same mixins, same purpose and behavior, with installs baked into the mixin image instead of running as create-time hooks. Environment files still pinning `#dir=mixins/<name>` no longer resolve against this repo's default branch and must be migrated to `#dir=mixins-v3/<name>` (a pin with `&ref=` to an existing tag still resolves, from that tag's history).
 
 Every former `mixins/` mixin has a counterpart of the same name in `mixins-v3/`: `docker-hub`, `dotnet`, `env-guard`, `gcr`, `ghcr`, `github-cli`, `go`, `herdr`, `mcr`, `nikcio-openapi-codegen`, `node`, `omnium`, `open-egress`, `openapi-ts`, `opencode`, `opencode-copilot`, `opencode-zeldoc`, `playwright`, `python`, `repo-clone`, `rust`, `sbx`, `uniform`, `zsh`.
 
