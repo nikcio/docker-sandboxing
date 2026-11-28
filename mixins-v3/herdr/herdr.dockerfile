@@ -1,9 +1,8 @@
 # syntax=docker/dockerfile:1
 FROM debian:bookworm-slim AS build
 
-# BuildKit's predefined platform arg: maps to the release asset suffix
-# without trusting `uname` (which reports the emulation arch under QEMU
-# builds, not the target arch).
+# BuildKit's predefined platform arg: maps directly to the release asset
+# suffix without relying on `uname -m`.
 ARG TARGETARCH
 ARG HERDR_VERSION_ARG=latest
 

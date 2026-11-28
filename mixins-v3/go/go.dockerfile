@@ -7,15 +7,18 @@ ARG GO_VERSION_ARG=1
 FROM golang:${GO_VERSION_ARG}-bookworm AS build
 
 RUN set -e; \
-    install -m 0755 -d /out/usr/local/bin; \
-    cp -a /usr/local/go /out/usr/local/go; \
+    install -m 0755 -d /out/opt /out/usr/local/bin; \
+    # The toolchain root ships under /opt (not /usr/local/go, the image
+    # layout): a mixin's layers are an overlay on an unknown base, and a
+    # base image may already own the canonical path.
+    cp -a /usr/local/go /out/opt/go; \
     # The PATH links stay symlinks: the go binary finds GOROOT through its
     # executable path, so a dereferenced copy under /usr/local/bin runs but
     # cannot locate its toolchain ("go: cannot find GOROOT directory") —
-    # it must stay a symlink to /usr/local/go/bin/go.
-    ln -s /usr/local/go/bin/go /out/usr/local/bin/go; \
-    ln -s /usr/local/go/bin/gofmt /out/usr/local/bin/gofmt; \
-    go version
+    # it must stay a symlink to /opt/go/bin/go.
+    ln -s /opt/go/bin/go /out/usr/local/bin/go; \
+    ln -s /opt/go/bin/gofmt /out/usr/local/bin/gofmt; \
+    env -u GOROOT /out/opt/go/bin/go version
 
 FROM scratch
 COPY --from=build /out/ /

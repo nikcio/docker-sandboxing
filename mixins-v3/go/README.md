@@ -31,7 +31,9 @@ docker buildx build -f mixins-v3/go/go.yaml -t my/go-mixin:dev mixins-v3/go/
 - The build stage is the official `golang:<version>-bookworm` image,
   which is multi-arch: BuildKit resolves the amd64/arm64/... variant for
   every target platform, so there is no per-arch tarball download or
-  version scraping. The `/usr/local/go` tree ships in the layer, with
+  version scraping. The Go toolchain ships in the layer under `/opt/go`
+  (not the image's `/usr/local/go`: a mixin's layers are an overlay on an
+  unknown base, and a base image may already own the canonical path), with
   `go`/`gofmt` symlinked onto `/usr/local/bin` (the links must stay
   symlinks: the go binary locates its toolchain through its own
   executable path). A `/etc/profile.d/` script adds `${HOME}/go/bin` to

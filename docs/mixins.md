@@ -8,7 +8,7 @@ Every toolchain mixin (`node`, `dotnet`, `go`, `rust`) and the tool mixins (`pla
 
 Rules of thumb:
 
-- Toolchains land under `/opt` with profile scripts putting them on `PATH` for login shells; paths and env match the mixin-owned toolchains (`DOTNET_ROOT`, `/usr/local/go`, rustup).
+- Toolchains land under `/opt` (or `/usr/local` for Node) with binaries on `/usr/local/bin` and profile scripts/image env where needed (`DOTNET_ROOT`, rustup, `${HOME}/go/bin`).
 - Installs run at image build only. At runtime each mixin grants exactly the egress its tools need (download hosts, docs hosts); the union of the composed mixins' `runtime:` rules is the sandbox's outbound policy.
 - When the agent hits a blocked host at runtime, check `sbx policy log` and add the host to the owning mixin (see [troubleshooting.md](troubleshooting.md)).
 
@@ -23,7 +23,7 @@ kits:
       pnpmVersion: "10"
 ```
 
-Leave the argument out (or empty) and the install resolves the latest release when the image is built. Which arguments a mixin takes is listed in its `mixins-v3/<mixin>/<mixin>.yaml` (`args:` block) and README. Version changes only apply to **new** sandboxes.
+Leave the argument out to use the mixin's default when the image is built (most mixins require a non-empty value if the argument is set). Which arguments a mixin takes is listed in its `mixins-v3/<mixin>/<mixin>.yaml` (`args:` block) and README. Version changes only apply to **new** sandboxes.
 
 ## Catalog
 

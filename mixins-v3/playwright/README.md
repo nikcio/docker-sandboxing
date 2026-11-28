@@ -26,7 +26,7 @@ docker buildx build -f mixins-v3/playwright/playwright.yaml -t my/playwright-mix
 | Arg | Default | Description |
 | --- | ------- | ----------- |
 | `playwrightVersion` | `latest` | Playwright version |
-| `nodeVersion` | `lts` | Node.js version — an official Node image tag (`lts`, a major, or a full version) |
+| `nodeVersion` | `lts` | Node.js version — an official Node image tag (`lts`, `current`, a major like `22`, or a full version) |
 
 ## How it works
 
@@ -34,7 +34,9 @@ docker buildx build -f mixins-v3/playwright/playwright.yaml -t my/playwright-mix
   image (same base as the `node` mixin): BuildKit resolves the
   amd64/arm64/... variant per platform, and the whole `/usr/local` tree
   (node, npm, npx, corepack) plus `libatomic.so.1` ships in the layer.
-  No nvm, no create-time install.
+  No nvm, no create-time install. When composing `playwright` alongside
+  the `node` mixin, set the same `nodeVersion` on both so the later
+  layer does not overwrite the pinned Node version under `/usr/local`.
 - Playwright is installed globally via npm (pinned with
   `playwrightVersion` if set), then `npx playwright install --with-deps
   chromium-headless-shell` bakes the Chromium headless shell — the

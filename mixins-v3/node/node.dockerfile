@@ -13,6 +13,10 @@ RUN set -e; \
     npm install -g "pnpm@${PNPM_VERSION_ARG}"; \
     install -m 0755 -d /out/usr/local; \
     cp -a /usr/local/bin /usr/local/lib /out/usr/local/; \
+    # Drop the upstream image's entrypoint (could clobber a base image's
+    # entrypoint) and yarn symlinks targeting /opt/yarn-* (not copied,
+    # which would ship as dangling links on Node 22/24).
+    rm -f /out/usr/local/bin/docker-entrypoint.sh /out/usr/local/bin/yarn /out/usr/local/bin/yarnpkg; \
     # The node linux-arm64 build links against libatomic.so.1, which the
     # slim base may lack. --parents keeps the triplet-specific directory
     # (x86_64-linux-gnu vs aarch64-linux-gnu), so one COPY serves both.

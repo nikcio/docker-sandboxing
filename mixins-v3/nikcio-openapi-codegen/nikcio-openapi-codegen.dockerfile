@@ -21,6 +21,7 @@ RUN set -e; \
     # through the realpath of its own executable, so a dereferenced copy
     # cannot find /opt/dotnet's hostfxr.
     ln -s /opt/dotnet/dotnet /out/usr/local/bin/dotnet; \
+    install -m 0755 -d /out/opt/dotnet/tools; \
     cp -a /root/.dotnet /out/opt/agent-dotnet-tools; \
     dotnet tool list --global | grep -i Nikcio.OpenApiCodeGen
 

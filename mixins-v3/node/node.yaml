@@ -13,8 +13,8 @@ description: >
 args:
   nodeVersion:
     default: "lts"
-    pattern: '^(lts|latest|current|[0-9]+(\.[0-9]+){0,2})$'
-    description: Node.js version — an official image tag (`lts`, a major, or a full version)
+    pattern: '^(lts|current|[0-9]+(\.[0-9]+){0,2})$'
+    description: Node.js version — an official image tag (`lts`, `current`, a major, or a full version)
     buildArg: NODE_VERSION_ARG
   pnpmVersion:
     default: "latest"

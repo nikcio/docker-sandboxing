@@ -24,7 +24,7 @@ docker buildx build -f mixins-v3/node/node.yaml -t my/node-mixin:dev mixins-v3/n
 
 | Arg | Default | Description |
 | --- | ------- | ----------- |
-| `nodeVersion` | `lts` | Node.js version — an official Node image tag (`lts`, `latest`, a major like `22`, or a full version) |
+| `nodeVersion` | `lts` | Node.js version — an official Node image tag (`lts`, `current`, a major like `22`, or a full version) |
 | `pnpmVersion` | `latest` | PNPM version |
 
 ## How it works
