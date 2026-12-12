@@ -1,7 +1,8 @@
 # syntax=docker/sandbox-kit:3
 # Installs OpenCode 2 (official curl installer, pinned at build), ships
-# the permissive opencode config, and merges configs from other mixins
-# using fragments (enabled_*/disabled_* lists union) at startup.
+# the permissive opencode config, merges configs from other mixins using
+# fragments (enabled_*/disabled_* lists union), and registers the sandbox
+# MCP gateway with OpenCode at startup.
 #
 # The v2 mixin installs into the agent home at create; the v3 kit bakes
 # the binary into the image under /opt (a mixin's layers are an overlay
@@ -19,6 +20,10 @@ args:
     pattern: '^$|^v?[0-9]+(\.[0-9]+)*$'
     description: OpenCode version (empty installs the latest).
     buildArg: OPENCODE_VERSION_ARG
+  mcpGateway:
+    default: "true"
+    enum: ["true", "false"]
+    description: Register the sandbox MCP gateway (default true).
 
 # The installs resolve "latest" at build, so the exact version is not
 # knowable ahead of the build: provides the primary tool unversioned and
@@ -123,6 +128,44 @@ capabilities:
               echo "[mixins-config] merged ${#fragments[@]} mixins fragment(s) ($(basename -a "${fragments[@]}" | paste -sd' ' -)) -> $OUT"
           user: "agent"
           description: Merge mixins fragments into the combined OPENCODE_CONFIG
+        - command:
+            - sh
+            - -c
+            - |
+              # A mixin-installed OpenCode gets no gateway wiring from the
+              # agent integration, so the host's `sbx mcp` registrations stay
+              # invisible. Merge the gateway into the global config: an
+              # existing entry with the same name or endpoint wins over ours,
+              # and a config that does not parse is left untouched.
+              [ '${{ kit.args.mcpGateway }}' = true ] || { echo "[mcp-gateway] disabled (mcpGateway=false)"; exit 0; }
+              command -v jq > /dev/null || { echo "ERROR [mcp-gateway]: jq is not installed" >&2; exit 1; }
+
+              dir="$HOME/.config/opencode"
+              file="$dir/opencode.json"
+              if [ ! -f "$file" ] && [ -f "$dir/opencode.jsonc" ]; then file="$dir/opencode.jsonc"; fi
+              mkdir -p "$dir"
+              [ -f "$file" ] || echo '{"$schema":"https://opencode.ai/config.json"}' > "$file"
+
+              tmp="$(mktemp "$dir/.mcp-gateway.XXXXXX")"
+              if jq --arg url "${MCP_GATEWAY_URL:-http://mcp-gateway.docker.internal/mcp}" '
+                .mcp.servers = ((.mcp.servers // {}) as $s
+                  | if ($s.gateway | type) == "object"
+                       or any($s[] | select(type == "object"); .type == "remote" and .url == $url)
+                    then $s
+                    else $s + {gateway: {type: "remote", url: $url}}
+                    end)
+              ' "$file" > "$tmp" 2> /dev/null; then
+                  mv -f "$tmp" "$file"
+                  echo "[mcp-gateway] sandbox MCP gateway available in $file"
+              else
+                  rm -f "$tmp"
+                  echo "WARNING [mcp-gateway]: could not update $file: leaving it untouched" >&2
+              fi
+          user: "agent"
+          env: [MCP_GATEWAY_URL]
+          description: >
+            Register the sandbox MCP gateway in the global opencode config
+            (opencode.json(c)), creating the file if needed
       files:
         # HOME-relative path: the final container environment's $HOME is
         # /home/agent on the platform floor, and writing as the agent keeps

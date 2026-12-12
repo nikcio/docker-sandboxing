@@ -2,8 +2,8 @@
 
 OpenCode 2 baked into the mixin layer at image build, the permissive
 opencode config written as a lifecycle file, the `mixins.d/` config
-fragment merge at startup, and the locale env the template images ship
-none of.
+fragment merge and sandbox MCP gateway registration at startup, and the
+locale env the template images ship none of.
 
 ## Build / use
 
@@ -30,9 +30,11 @@ ships the permissive base config and the locale env).
 | Arg | Default | Description |
 | --- | ------- | ----------- |
 | `opencodeVersion` | *(empty = latest)* | OpenCode version, with or without the leading `v` |
+| `mcpGateway` | `true` | Register the sandbox MCP gateway as an OpenCode MCP server. Set to `false` to leave MCP servers to the built-in agent integration or your own config |
 
-Args resolve when the image builds (empty = latest upstream release);
-pass them with an `args:` entry on the mixin's `kits:` line.
+`opencodeVersion` resolves when the image builds (empty = latest
+upstream release); `mcpGateway` resolves at sandbox create. Pass them
+with an `args:` entry on the mixin's `kits:` line.
 
 ## How it works
 
@@ -65,6 +67,15 @@ pass them with an `args:` entry on the mixin's `kits:` line.
     config, so the combined file is always loadable.
   - The output is regenerated at every start. Edit the owning mixin (or
     a `mixins.d/` fragment) and restart the sandbox.
+- **MCP gateway.** With `mcpGateway: true` (the default), a startup
+  command registers the sandbox MCP gateway as the `gateway` server in the
+  global config (`mcp.servers`), using `MCP_GATEWAY_URL` and falling back
+  to `http://mcp-gateway.docker.internal/mcp`. The gateway is what exposes
+  the host's `sbx mcp` registrations to the agent; the built-in agent
+  integrations do this wiring themselves, but a mixin-installed OpenCode
+  gets none. An entry with the same name or endpoint is left untouched, so
+  the platform's own wiring and user config win. Set `mcpGateway: false`
+  to keep the global config free of MCP entries.
 
 ## Notes
 
