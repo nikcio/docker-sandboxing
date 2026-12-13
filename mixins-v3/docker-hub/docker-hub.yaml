@@ -2,9 +2,7 @@
 schemaVersion: "3"
 kind: mixin
 displayName: Docker Hub
-description: >
-  Network rules so the in-sandbox Docker engine can pull base images and
-  build containers.
+description: Adds Docker Hub network access rules.
 version: "1.0.0"
 
 capabilities:

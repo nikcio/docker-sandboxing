@@ -33,12 +33,7 @@
 schemaVersion: "3"
 kind: mixin
 displayName: Repository clone
-description: >
-  Clones extra GitHub repositories (owner/repo list from the
-  `repositories` kit argument) into the workspace at sandbox creation.
-  Auth goes through the proxy-managed github credential the
-  built-in agent kit declares; repositories the token cannot access
-  are skipped with a warning.
+description: Adds GitHub repository cloning into the workspace at creation.
 
 args:
   repositories:

@@ -2,8 +2,7 @@
 schemaVersion: "3"
 kind: mixin
 displayName: Omnium (omnium.no)
-description: >
-  Adds support for calling the Omnium API.
+description: Adds Omnium API network access and proxy-managed Bearer auth.
 version: "1.0.0"
 
 capabilities:

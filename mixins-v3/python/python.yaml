@@ -2,10 +2,7 @@
 schemaVersion: "3"
 kind: mixin
 displayName: Python / PyPI egress
-description: >
-  The PyPI and python.org egress that uv/pip installs and Python
-  development need. Python, pip, and uv ship with the base image; this
-  mixin installs nothing.
+description: Adds PyPI network access for the bundled Python, pip, and uv.
 
 version: "1.0.0"
 

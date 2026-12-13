@@ -2,10 +2,7 @@
 schemaVersion: "3"
 kind: mixin
 displayName: GitHub git identity
-description: >
-  The egress gh and git-over-HTTPS need, plus a startup hook that locks
-  the git committer identity to the owner of the github credential. gh
-  itself ships with the base image; this mixin does not install it.
+description: Configures the GitHub CLI git identity, plus GitHub network access.
 
 # No credential entry: the built-in agent kits (opencode, shell,
 # docker-agent) already declare the `github` credential, and composition

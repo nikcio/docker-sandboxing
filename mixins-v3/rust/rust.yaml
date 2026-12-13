@@ -4,10 +4,7 @@
 schemaVersion: "3"
 kind: mixin
 displayName: Rust / cargo
-description: >
-  Adds a Rust toolchain (rustup-managed, with rust-analyzer) as an image
-  layer, with cargo for building and managing Rust packages and the
-  crates.io egress builds need.
+description: Adds the Rust toolchain and rust-analyzer.
 
 args:
   rustVersion:
