@@ -8,8 +8,7 @@
 schemaVersion: "3"
 kind: mixin
 displayName: Zsh + Oh My Zsh
-description: >
-  Installs zsh with Oh My Zsh and makes it the agent's login shell.
+description: Adds zsh and Oh My Zsh as the agent's login shell.
 
 args:
   zshVersion:

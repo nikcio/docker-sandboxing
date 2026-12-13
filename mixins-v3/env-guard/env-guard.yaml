@@ -13,12 +13,7 @@
 schemaVersion: "3"
 kind: mixin
 displayName: Workspace .env guard
-description: >
-  Enforces the no-.env policy in the workspace: clone mode removes .env
-  files (including .env.local-style variants and symlinked .env files)
-  from the sandbox-local copy (warning + short pause), direct mode
-  refuses to start when one exists. No network rules; capability
-  egress comes from the other mixins.
+description: Blocks .env files in the workspace before the agent starts.
 version: "1.0.0"
 
 capabilities:

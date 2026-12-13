@@ -2,8 +2,7 @@
 schemaVersion: "3"
 kind: mixin
 displayName: Open egress (all domains)
-description: >
-  Adds an allow all network policy.
+description: Adds an allow-all outbound network policy.
 version: "1.0.0"
 
 capabilities:

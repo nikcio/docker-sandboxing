@@ -2,8 +2,7 @@
 schemaVersion: "3"
 kind: mixin
 displayName: sbx CLI (Docker Sandboxes)
-description: >
-  Installs the Docker Sandboxes CLI (docker-sbx) as an image layer.
+description: Adds the Docker Sandboxes (sbx) CLI for kit authoring.
 
 args:
   sbxVersion:
