@@ -14,12 +14,12 @@ args:
   nodeVersion:
     default: "lts"
     pattern: '^(lts|current|[0-9]+(\.[0-9]+){0,2})$'
-    description: Node.js version — an official image tag (`lts`, `current`, a major, or a full version)
+    description: Node.js image tag (`lts`, `current`, a major, or a full version).
     buildArg: NODE_VERSION_ARG
   pnpmVersion:
     default: "latest"
     pattern: '^(latest|[0-9]+(\.[0-9]+)*)$'
-    description: PNPM version to install
+    description: PNPM version (`latest` or a release version).
     buildArg: PNPM_VERSION_ARG
 
 # One provider per managed artifact.

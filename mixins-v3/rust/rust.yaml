@@ -13,11 +13,11 @@ args:
   rustVersion:
     default: "stable"
     pattern: '^(stable|beta|nightly|[0-9]+\.[0-9]+\.[0-9]+)$'
-    description: Rust toolchain for rustup to install
+    description: Rust toolchain (`stable`, `beta`, `nightly`, or a version).
     buildArg: RUST_VERSION_ARG
   profile:
     default: "default"
-    description: rustup profile (minimal, default, or complete)
+    description: rustup profile (`minimal`, `default`, or `complete`).
     enum: [minimal, default, complete]
     buildArg: RUSTUP_PROFILE
 

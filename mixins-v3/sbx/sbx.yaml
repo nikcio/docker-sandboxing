@@ -9,7 +9,7 @@ args:
   sbxVersion:
     default: ""
     pattern: '^$|^[0-9][0-9A-Za-z.+~:-]*$'
-    description: Docker Sandboxes CLI (docker-sbx) apt package version to install (empty = latest apt candidate)
+    description: sbx apt package version (empty installs the latest).
     buildArg: SBX_VERSION_ARG
 
 # The installs resolve "latest" at build, so the exact version is not
