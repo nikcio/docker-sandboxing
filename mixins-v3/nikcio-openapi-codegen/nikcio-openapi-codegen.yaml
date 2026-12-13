@@ -10,12 +10,12 @@ args:
   codegenVersion:
     default: "latest"
     pattern: '^(latest|[0-9]+(\.[0-9]+)*)$'
-    description: Nikcio.OpenApiCodeGen version to install
+    description: Nikcio.OpenApiCodeGen version (`latest` or a release version).
     buildArg: CODEGEN_VERSION_ARG
   dotnetVersion:
     default: "10.0"
     pattern: '^(latest|[0-9]+\.[0-9]+(\.[0-9]+)*)$'
-    description: .NET SDK version — an official sdk image tag (`10.0` = current LTS channel, `latest`, or a full SDK version)
+    description: .NET SDK image tag (`10.0` = LTS, `latest`, or a full version).
     buildArg: DOTNET_VERSION_ARG
 
 # The installs resolve the pinned tags (defaults `latest` / `10.0`) at

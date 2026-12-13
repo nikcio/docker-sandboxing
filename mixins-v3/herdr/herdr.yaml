@@ -10,7 +10,7 @@ args:
   herdrVersion:
     default: "latest"
     pattern: '^(latest|v?[0-9]+(\.[0-9]+)*)$'
-    description: Herdr release to install (`latest`, or a version with or without the leading `v`)
+    description: Herdr release (`latest` or a version with an optional leading `v`).
     buildArg: HERDR_VERSION_ARG
 
 # The install resolves the pinned version (default `latest`) at build, so

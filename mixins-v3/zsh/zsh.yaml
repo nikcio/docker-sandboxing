@@ -14,12 +14,12 @@ args:
   zshVersion:
     default: ""
     pattern: '^$|^[0-9][0-9A-Za-z.+~:-]*$'
-    description: zsh apt package version to install (empty = latest apt candidate)
+    description: zsh apt package version (empty installs the latest).
     buildArg: ZSH_VERSION_ARG
   ohMyZshRef:
     default: ""
     pattern: '^$|^[A-Za-z0-9._/-]+$'
-    description: Oh My Zsh git ref to clone (empty = master HEAD)
+    description: Oh My Zsh git ref (empty clones master HEAD).
     buildArg: OH_MY_ZSH_REF_ARG
 
 # The installs resolve "latest" at build, so the exact version is not

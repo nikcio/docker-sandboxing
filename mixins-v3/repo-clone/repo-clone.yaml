@@ -38,10 +38,7 @@ description: Adds GitHub repository cloning into the workspace at creation.
 args:
   repositories:
     default: ""
-    description: >
-      Repositories to clone, one owner/repo per line (whitespace
-      separated also works), e.g. "owner/api owner/docs". Empty = clone
-      nothing.
+    description: GitHub repositories to clone, one owner/repo per line (empty = none).
 version: "1.0.0"
 
 capabilities:
