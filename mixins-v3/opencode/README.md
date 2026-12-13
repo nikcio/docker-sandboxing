@@ -2,8 +2,8 @@
 
 OpenCode 2 baked into the mixin layer at image build, the permissive
 opencode config written as a lifecycle file, the `mixins.d/` config
-fragment merge at startup, and the locale env the template images ship
-none of.
+fragment merge and sandbox MCP gateway registration at startup, and the
+locale env the template images ship none of.
 
 ## Build / use
 
@@ -65,6 +65,17 @@ pass them with an `args:` entry on the mixin's `kits:` line.
     config, so the combined file is always loadable.
   - The output is regenerated at every start. Edit the owning mixin (or
     a `mixins.d/` fragment) and restart the sandbox.
+- **MCP gateway.** When the sandbox runtime injects `MCP_GATEWAY_URL`, a
+  startup command registers `mcp-gateway` under `mcp.servers` in the
+  global config (`~/.config/opencode/opencode.json(c)`), attaching the
+  `Authorization: Bearer <MCP_SENTINEL_TOKEN_NAME>` header when
+  `MCP_SENTINEL_TOKEN_NAME` is set. When `MCP_GATEWAY_URL` is unset, the
+  hook is a no-op. Existing entries pointing at the same endpoint
+  (including the built-in `opencode` kit's legacy `.mcp.<name>` format)
+  are left untouched so platform wiring and custom entries are never
+  duplicated; `mcp-gateway` itself is deep-merged on each boot so
+  updated gateway URLs or tokens take effect while keeping user fields
+  (such as `"disabled": true` in global or project config to opt out).
 
 ## Notes
 

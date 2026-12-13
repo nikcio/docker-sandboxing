@@ -1,7 +1,8 @@
 # syntax=docker/sandbox-kit:3
 # Installs OpenCode 2 (official curl installer, pinned at build), ships
-# the permissive opencode config, and merges configs from other mixins
-# using fragments (enabled_*/disabled_* lists union) at startup.
+# the permissive opencode config, merges configs from other mixins using
+# fragments (enabled_*/disabled_* lists union), and registers the sandbox
+# MCP gateway with OpenCode at startup.
 #
 # The v2 mixin installs into the agent home at create; the v3 kit bakes
 # the binary into the image under /opt (a mixin's layers are an overlay
@@ -11,7 +12,7 @@
 schemaVersion: "3"
 kind: mixin
 displayName: OpenCode
-description: Adds the OpenCode CLI with a permissive config and fragment merging.
+description: Adds the OpenCode CLI with a permissive config.
 
 args:
   opencodeVersion:
@@ -28,7 +29,7 @@ args:
 provides:
   - opencode
 
-version: "1.0.0"
+version: "1.1.0"
 
 dockerfile: opencode.dockerfile
 
@@ -123,6 +124,51 @@ capabilities:
               echo "[mixins-config] merged ${#fragments[@]} mixins fragment(s) ($(basename -a "${fragments[@]}" | paste -sd' ' -)) -> $OUT"
           user: "agent"
           description: Merge mixins fragments into the combined OPENCODE_CONFIG
+        - command: |
+            # Wire the sandbox MCP gateway when the runtime provides one (no-op
+            # when MCP is disabled). Matches the built-in kits' mcp-gateway
+            # registration and proxy-managed bearer sentinel using OpenCode 2's
+            # mcp.servers schema, while leaving any existing server pointing at
+            # the same endpoint (including the built-in opencode kit's legacy
+            # .mcp.<name> shape) untouched to avoid duplicate registrations.
+            [ -n "${MCP_GATEWAY_URL:-}" ] || exit 0
+            command -v jq > /dev/null || { echo "ERROR [mcp-gateway]: jq is not installed" >&2; exit 1; }
+
+            dir="$HOME/.config/opencode"
+            file="$dir/opencode.json"
+            if [ ! -f "$file" ] && [ -f "$dir/opencode.jsonc" ]; then file="$dir/opencode.jsonc"; fi
+            mkdir -p "$dir"
+            [ -f "$file" ] || echo '{"$schema":"https://opencode.ai/config.json"}' > "$file"
+
+            tmp="$(mktemp "$dir/.mcp-gateway.XXXXXX")"
+            trap 'rm -f "$tmp"' EXIT
+            if jq --arg url "$MCP_GATEWAY_URL" --arg tok "${MCP_SENTINEL_TOKEN_NAME:-}" '
+              (.mcp // {}) as $mcp
+              | if ($mcp | type) != "object" or (($mcp.servers // {}) | type) != "object" then
+                  error("invalid mcp config")
+                elif any($mcp | to_entries[] | select(.key != "servers" and .key != "timeout") | .value | select(type == "object"); .type == "remote" and .url == $url)
+                     or any(($mcp.servers // {}) | to_entries[] | select(.key != "mcp-gateway") | .value | select(type == "object"); .type == "remote" and .url == $url)
+                then
+                  .
+                else
+                  ({type: "remote", url: $url}
+                    + (if $tok != "" then {headers: {Authorization: "Bearer \($tok)"}} else {} end)) as $entry
+                  | .mcp.servers["mcp-gateway"] = ((.mcp.servers["mcp-gateway"] // {}) * $entry)
+                end
+            ' "$file" > "$tmp" 2> /dev/null && jq -e 'type == "object"' "$tmp" > /dev/null 2>&1; then
+                if ! cmp -s "$file" "$tmp"; then
+                    chmod --reference="$file" "$tmp" 2> /dev/null || chmod 0644 "$tmp"
+                    mv -f "$tmp" "$file"
+                fi
+                echo "[mcp-gateway] sandbox MCP gateway available in $file"
+            else
+                echo "WARNING [mcp-gateway]: could not update $file: leaving it untouched" >&2
+            fi
+          user: "agent"
+          env: [MCP_GATEWAY_URL, MCP_SENTINEL_TOKEN_NAME]
+          description: >
+            Register the sandbox MCP gateway in the global opencode config
+            (opencode.json(c)) when MCP_GATEWAY_URL is set
       files:
         # HOME-relative path: the final container environment's $HOME is
         # /home/agent on the platform floor, and writing as the agent keeps

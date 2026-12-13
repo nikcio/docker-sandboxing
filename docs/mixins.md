@@ -29,7 +29,7 @@ Leave the argument out to use the mixin's default when the image is built (most 
 
 | Mixin | Adds |
 | ----- | ---- |
-| `opencode` | OpenCode itself: the OpenCode CLI baked into the mixin image at build (`opencodeVersion` arg, empty = latest), permissive OpenCode config (edit/bash/webfetch allowed, because the sandbox is the isolation boundary) dropped into the global config layer, the combined provider config (`OPENCODE_CONFIG` merge), and the locale env. Provider mixins (`opencode-zeldoc`, `opencode-copilot`) also work without it |
+| `opencode` | OpenCode itself: the OpenCode CLI baked into the mixin image at build (`opencodeVersion` arg, empty = latest), permissive OpenCode config (edit/bash/webfetch allowed, because the sandbox is the isolation boundary) dropped into the global config layer, the combined provider config (`OPENCODE_CONFIG` merge), the sandbox MCP gateway registered as an OpenCode MCP server when `MCP_GATEWAY_URL` is set, and the locale env. Provider mixins (`opencode-zeldoc`, `opencode-copilot`) also work without it |
 | `env-guard` | Workspace `.env` guard: removes `.env` files (clone mode) or refuses to start (direct mode). Optional, but the examples compose it |
 | `opencode-zeldoc` | Zeldoc.ai model provider (proxy-managed key, provider config merged into the global opencode config, Zeldoc hosts) |
 | `opencode-copilot` | GitHub Copilot model provider (OAuth device-flow sign-in via `/connect`, provider config merged into the global opencode config, GitHub/Copilot API egress; see [copilot-setup.md](copilot-setup.md)) |

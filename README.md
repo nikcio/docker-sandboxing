@@ -66,7 +66,7 @@ Full walkthrough (prerequisites, first run, daily use): [docs/getting-started.md
 
 | Mixin | Adds | When to compose |
 | ----- | ---- | -------- |
-| `opencode` | OpenCode itself: the OpenCode CLI baked into the mixin image at build, permissive OpenCode config (edit/bash/webfetch allowed, because the sandbox is the isolation boundary) dropped into the global config layer, the combined provider config (`OPENCODE_CONFIG` merge), and the locale env (`LANG`/`LC_ALL`) | optional for model providers, `opencode-zeldoc`/`opencode-copilot` manage their own config |
+| `opencode` | OpenCode itself: the OpenCode CLI baked into the mixin image at build, permissive OpenCode config (edit/bash/webfetch allowed, because the sandbox is the isolation boundary) dropped into the global config layer, the combined provider config (`OPENCODE_CONFIG` merge), the sandbox MCP gateway registered as an OpenCode MCP server when `MCP_GATEWAY_URL` is set, and the locale env (`LANG`/`LC_ALL`) | optional for model providers, `opencode-zeldoc`/`opencode-copilot` manage their own config |
 | `env-guard` | workspace `.env` guard: removes `.env` files (clone mode) or refuses to start (direct mode) | optional |
 | `opencode-zeldoc` | Zeldoc.ai model provider (proxy-managed key, config, hosts) | none |
 | `opencode-copilot` | GitHub Copilot model provider (device-flow sign-in, provider config merged into the global opencode config, hosts) | none |
