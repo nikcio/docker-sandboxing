@@ -1,5 +1,22 @@
 # Changelog
 
+## [5.0.0](https://github.com/nikcio/docker-sandboxing/compare/v4.0.0...v5.0.0) (2026-12-13)
+
+
+### ⚠ BREAKING CHANGES
+
+* **mixins:** remove the deprecated v2 mixin tree ([#219](https://github.com/nikcio/docker-sandboxing/issues/219))
+
+### Features
+
+* **mixins:** register the sandbox MCP gateway in the opencode mixin ([#223](https://github.com/nikcio/docker-sandboxing/issues/223)) ([22d904f](https://github.com/nikcio/docker-sandboxing/commit/22d904fed7893c2cd6a5cf2295cbc29d66751c6d))
+* **mixins:** remove the deprecated v2 mixin tree ([#219](https://github.com/nikcio/docker-sandboxing/issues/219)) ([eae1048](https://github.com/nikcio/docker-sandboxing/commit/eae1048b2e98b66b3b0c96af34d6286e28c093c1))
+
+
+### Bug Fixes
+
+* **release:** publish GitHub releases instead of leaving them as drafts ([#221](https://github.com/nikcio/docker-sandboxing/issues/221)) ([853f59e](https://github.com/nikcio/docker-sandboxing/commit/853f59eb6dc947327d95f785e74ef4915bcb59a2))
+
 ## [4.0.0](https://github.com/nikcio/docker-sandboxing/compare/v3.1.3...v4.0.0) (2026-11-28)
 
 
