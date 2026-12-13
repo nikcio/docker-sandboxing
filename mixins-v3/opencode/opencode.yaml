@@ -12,7 +12,7 @@
 schemaVersion: "3"
 kind: mixin
 displayName: OpenCode
-description: Adds the OpenCode CLI with a permissive config, fragment merging, and MCP gateway registration.
+description: Adds the OpenCode CLI with a permissive config.
 
 args:
   opencodeVersion:
@@ -29,7 +29,7 @@ args:
 provides:
   - opencode
 
-version: "1.0.0"
+version: "1.1.0"
 
 dockerfile: opencode.dockerfile
 
