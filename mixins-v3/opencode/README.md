@@ -30,11 +30,9 @@ ships the permissive base config and the locale env).
 | Arg | Default | Description |
 | --- | ------- | ----------- |
 | `opencodeVersion` | *(empty = latest)* | OpenCode version, with or without the leading `v` |
-| `mcpGateway` | `true` | Register the sandbox MCP gateway as an OpenCode MCP server. Set to `false` to leave MCP servers to the built-in agent integration or your own config |
 
-`opencodeVersion` resolves when the image builds (empty = latest
-upstream release); `mcpGateway` resolves at sandbox create. Pass them
-with an `args:` entry on the mixin's `kits:` line.
+Args resolve when the image builds (empty = latest upstream release);
+pass them with an `args:` entry on the mixin's `kits:` line.
 
 ## How it works
 
@@ -67,15 +65,17 @@ with an `args:` entry on the mixin's `kits:` line.
     config, so the combined file is always loadable.
   - The output is regenerated at every start. Edit the owning mixin (or
     a `mixins.d/` fragment) and restart the sandbox.
-- **MCP gateway.** With `mcpGateway: true` (the default), a startup
-  command registers the sandbox MCP gateway as the `gateway` server in the
-  global config (`mcp.servers`), using `MCP_GATEWAY_URL` and falling back
-  to `http://mcp-gateway.docker.internal/mcp`. The gateway is what exposes
-  the host's `sbx mcp` registrations to the agent; the built-in agent
-  integrations do this wiring themselves, but a mixin-installed OpenCode
-  gets none. An entry with the same name or endpoint is left untouched, so
-  the platform's own wiring and user config win. Set `mcpGateway: false`
-  to keep the global config free of MCP entries.
+- **MCP gateway.** When the sandbox runtime injects `MCP_GATEWAY_URL`, a
+  startup command registers `mcp-gateway` under `mcp.servers` in the
+  global config (`~/.config/opencode/opencode.json(c)`), attaching the
+  `Authorization: Bearer <MCP_SENTINEL_TOKEN_NAME>` header when
+  `MCP_SENTINEL_TOKEN_NAME` is set. When `MCP_GATEWAY_URL` is unset, the
+  hook is a no-op. Existing entries pointing at the same endpoint
+  (including the built-in `opencode` kit's legacy `.mcp.<name>` format)
+  are left untouched so platform wiring and custom entries are never
+  duplicated; `mcp-gateway` itself is deep-merged on each boot so
+  updated gateway URLs or tokens take effect while keeping user fields
+  (such as `"disabled": true` in global or project config to opt out).
 
 ## Notes
 
