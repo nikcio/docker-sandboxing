@@ -4,9 +4,7 @@
 schemaVersion: "3"
 kind: mixin
 displayName: .NET / NuGet
-description: >
-  Installs the .NET SDK as an image layer (from the official multi-arch
-  SDK image), with the NuGet and Microsoft egress restores need.
+description: Adds the .NET SDK.
 
 args:
   dotnetVersion:

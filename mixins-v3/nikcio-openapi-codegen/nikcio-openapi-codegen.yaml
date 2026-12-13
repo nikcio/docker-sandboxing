@@ -4,9 +4,7 @@
 schemaVersion: "3"
 kind: mixin
 displayName: OpenAPI Code Generator (C#)
-description: >
-  Installs the openapi-code-generator .NET global tool Nikcio.OpenApiCodeGen
-  (on the .NET SDK it also carries) as an image layer.
+description: Adds the Nikcio OpenAPI C# code generator and .NET SDK.
 
 args:
   codegenVersion:

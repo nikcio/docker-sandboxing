@@ -1,12 +1,8 @@
 # syntax=docker/sandbox-kit:3
 schemaVersion: "3"
 kind: mixin
-displayName: Zeldoc.ai provider
-description: >
-  Zeldoc.ai model provider for OpenCode: proxy-managed API key, merges the
-  provider + plugin config into the global opencode config
-  (opencode.json(c)) at startup, a default "high" model variant (seeded
-  into the opencode state file), and network rules for the Zeldoc hosts.
+displayName: OpenCode Zeldoc.ai
+description: Adds the Zeldoc.ai provider to OpenCode with config, key, and network access.
 version: "1.0.0"
 
 capabilities:

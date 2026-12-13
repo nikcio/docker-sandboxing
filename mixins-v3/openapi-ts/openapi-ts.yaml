@@ -2,8 +2,7 @@
 schemaVersion: "3"
 kind: mixin
 displayName: openapi-typescript / openapi-fetch docs
-description: >
-  Adds access to the openapi-ts docs site.
+description: Adds network access to the openapi-ts docs.
 version: "1.0.0"
 
 capabilities:

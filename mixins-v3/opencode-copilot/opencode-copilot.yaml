@@ -2,10 +2,7 @@
 schemaVersion: "3"
 kind: mixin
 displayName: GitHub Copilot provider
-description: >
-  GitHub Copilot model provider for OpenCode: merges the provider config
-  into the global opencode config (opencode.json(c)) at startup and allows
-  the network egress the OAuth device-flow sign-in needs.
+description: Adds the GitHub Copilot provider to OpenCode with sign-in access.
 version: "1.0.0"
 
 capabilities:

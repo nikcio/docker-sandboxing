@@ -11,10 +11,7 @@
 schemaVersion: "3"
 kind: mixin
 displayName: OpenCode
-description: >
-  Installs OpenCode 2 as an image layer (official curl installer), ships
-  the permissive opencode config, and merges configs from other mixins
-  using fragments (enabled_*/disabled_* lists union).
+description: Adds the OpenCode CLI with a permissive config and fragment merging.
 
 args:
   opencodeVersion:

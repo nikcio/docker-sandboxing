@@ -6,9 +6,7 @@
 schemaVersion: "3"
 kind: mixin
 displayName: Node.js / PNPM
-description: >
-  Adds Node.js and PNPM (from the official multi-arch Node image) as an
-  image layer, with the egress the npm ecosystem needs at runtime.
+description: Adds Node.js and PNPM.
 
 args:
   nodeVersion:

@@ -4,9 +4,7 @@
 schemaVersion: "3"
 kind: mixin
 displayName: Playwright
-description: >
-  Installs Playwright and the Chromium headless shell for browser
-  automation and testing, as an image layer.
+description: Adds Playwright and the Chromium headless shell for browser tests.
 
 args:
   playwrightVersion:

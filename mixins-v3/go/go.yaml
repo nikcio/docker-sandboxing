@@ -4,9 +4,7 @@
 schemaVersion: "3"
 kind: mixin
 displayName: Go / Go modules
-description: >
-  Adds the Go toolchain as an image layer, with the module-proxy egress Go
-  needs at runtime.
+description: Adds the Go toolchain.
 
 args:
   goVersion:

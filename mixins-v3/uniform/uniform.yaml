@@ -2,9 +2,7 @@
 schemaVersion: "3"
 kind: mixin
 displayName: Uniform (uniform.app)
-description: >
-  Adds Uniform API key injection and network rules for the Uniform dashboard,
-  Management API, and Edge Delivery API.
+description: Adds Uniform DXP network access and proxy-managed x-api-key auth.
 version: "1.0.0"
 
 capabilities:
