@@ -1,8 +1,8 @@
 # syntax=docker/sandbox-kit:3
 schemaVersion: "3"
 kind: mixin
-displayName: GitHub Copilot provider
-description: Adds the GitHub Copilot provider to OpenCode with sign-in access.
+displayName: GitHub Copilot
+description: Adds the GitHub Copilot provider to OpenCode with GitHub sign-in access.
 version: "1.0.0"
 
 capabilities:

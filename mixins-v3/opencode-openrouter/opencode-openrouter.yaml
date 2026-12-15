@@ -1,0 +1,67 @@
+# syntax=docker/sandbox-kit:3
+schemaVersion: "3"
+kind: mixin
+displayName: OpenRouter API key
+description: Adds the OpenRouter provider to OpenCode with a proxy-managed API key.
+version: "1.0.0"
+
+capabilities:
+  - type: com.docker.sandbox/credential@1
+    optional: false
+    description: OpenRouter API key for AI model access.
+    config:
+      service: openrouter
+      phase: runtime
+      apiKey:
+        name: OPENROUTER_API_KEY
+        proxyManaged: true
+        inject:
+          - {domain: openrouter.ai, header: Authorization, format: "Bearer %s"}
+
+  - type: com.docker.sandbox/lifecycle@1
+    config:
+      startup:
+        - command:
+            - sh
+            - -c
+            - |
+              # Merge this provider's config into the global opencode config
+              # (~/.config/opencode/opencode.json(c)) so the mixin works both
+              # composed with the `opencode` mixin and standalone (opencode
+              # installed by any other means). Idempotent: re-running keeps a
+              # single "openrouter" entry.
+              __dir="$HOME/.config/opencode"
+              __file="$__dir/opencode.json"
+              if [ ! -f "$__file" ] && [ -f "$__dir/opencode.jsonc" ]; then
+                __file="$__dir/opencode.jsonc"
+              fi
+              mkdir -p "$__dir"
+              if ! command -v jq > /dev/null 2>&1; then
+                echo "ERROR [openrouter]: jq is not available: cannot enable the openrouter provider in the global config (the base image ships jq; install it or report this)" >&2
+                exit 1
+              fi
+              if [ ! -f "$__file" ]; then
+                printf '{\n  "$schema": "https://opencode.ai/config.json"\n}\n' > "$__file"
+              fi
+              __tmp="$(mktemp "$__dir/.openrouter.XXXXXX")"
+              if jq --arg p openrouter '
+                .enabled_providers = (((.enabled_providers // []) + [$p]) | unique)
+              ' "$__file" > "$__tmp" && jq -e 'type == "object"' "$__tmp" > /dev/null; then
+                mv -f "$__tmp" "$__file"
+                echo "[openrouter] enabled provider openrouter in $__file"
+              else
+                rm -f "$__tmp"
+                echo "WARNING [openrouter]: could not update $__file (invalid JSON?): leaving it untouched" >&2
+              fi
+              unset __dir __file __tmp
+          user: "agent"
+          description: >
+            Enable the openrouter provider in the global opencode config
+            (opencode.json(c)), creating the file if needed
+
+  - type: com.docker.sandbox/network-policy@1
+    config:
+      runtime:
+        allow:
+          # OpenRouter API (auth injected by the proxy).
+          - openrouter.ai:443

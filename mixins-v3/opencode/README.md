@@ -20,8 +20,8 @@ kits:
   - git+https://github.com/nikcio/docker-sandboxing.git#dir=mixins-v3/opencode   # OpenCode CLI + config + provider merge
 ```
 
-Model provider mixins (`opencode-zeldoc`, `opencode-copilot`) work without
-it, because they merge their own config into the global config file.
+Model provider mixins (`opencode-*`) work without it, because they merge
+their own config into the global config file.
 Composing it alongside them is still fine and is the common setup (it
 ships the permissive base config and the locale env).
 

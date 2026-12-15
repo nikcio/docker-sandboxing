@@ -29,10 +29,17 @@ Leave the argument out to use the mixin's default when the image is built (most 
 
 | Mixin | Adds |
 | ----- | ---- |
-| `opencode` | OpenCode itself: the OpenCode CLI baked into the mixin image at build (`opencodeVersion` arg, empty = latest), permissive OpenCode config (edit/bash/webfetch allowed, because the sandbox is the isolation boundary) dropped into the global config layer, the combined provider config (`OPENCODE_CONFIG` merge), the sandbox MCP gateway registered as an OpenCode MCP server when `MCP_GATEWAY_URL` is set, and the locale env. Provider mixins (`opencode-zeldoc`, `opencode-copilot`) also work without it |
+| `opencode` | OpenCode itself: the OpenCode CLI baked into the mixin image at build (`opencodeVersion` arg, empty = latest), permissive OpenCode config (edit/bash/webfetch allowed, because the sandbox is the isolation boundary) dropped into the global config layer, the combined provider config (`OPENCODE_CONFIG` merge), the sandbox MCP gateway registered as an OpenCode MCP server when `MCP_GATEWAY_URL` is set, and the locale env. All `opencode-*` provider mixins also work without it |
 | `env-guard` | Workspace `.env` guard: removes `.env` files (clone mode) or refuses to start (direct mode). Optional, but the examples compose it |
-| `opencode-zeldoc` | Zeldoc.ai model provider (proxy-managed key, provider config merged into the global opencode config, Zeldoc hosts) |
+| `opencode-go` | OpenCode Go model provider (OpenCode account sign-in via `/connect`, provider config merged into the global opencode config, OpenCode Console/inference hosts) |
+| `opencode-chatgpt` | OpenAI ChatGPT model provider (ChatGPT plan sign-in via `/connect`, provider config merged into the global opencode config, OpenAI/ChatGPT hosts) |
+| `opencode-google-ai` | Google AI Ultra model provider (Google sign-in via `/connect`, provider config merged into the global opencode config, Google OAuth/Gemini hosts) |
 | `opencode-copilot` | GitHub Copilot model provider (OAuth device-flow sign-in via `/connect`, provider config merged into the global opencode config, GitHub/Copilot API egress; see [copilot-setup.md](copilot-setup.md)) |
+| `opencode-zeldoc` | Zeldoc.ai model provider (proxy-managed `zeldoc` key, provider config merged into the global opencode config, Zeldoc hosts) |
+| `opencode-openai-api` | OpenAI API model provider (proxy-managed `openai` key, provider config merged into the global opencode config, OpenAI API host) |
+| `opencode-anthropic-api` | Anthropic Claude model provider (proxy-managed `anthropic` key, provider config merged into the global opencode config, Anthropic API host) |
+| `opencode-google-gemini-api` | Google Gemini API model provider (proxy-managed `gemini` key, provider config merged into the global opencode config, Gemini API host) |
+| `opencode-openrouter` | OpenRouter model provider (proxy-managed `openrouter` key, provider config merged into the global opencode config, OpenRouter host) |
 | `github-cli` | git-identity setup (locks the committer to the github credential owner) + gh/git-over-HTTPS egress; `gh` ships with the base image; GitHub auth rides the built-in agent's proxy-managed `github` credential (see [github-pat.md](github-pat.md)) |
 | `repo-clone` | Clones extra GitHub repositories (from the `repositories` kit argument) into the workspace at creation, via the built-in proxy-managed `github` credential; repos the token cannot access are skipped with a warning (see the mixin's README) |
 | `uniform` | Uniform DXP egress: docs site, dashboard + Management API (uniform.app), Edge Delivery API (uniform.global, incl. EU + image CDN), proxy-managed `x-api-key` auth (see [uniform-api-key.md](uniform-api-key.md)) |
@@ -74,15 +81,31 @@ Network hosts per mixin are listed in each `mixins-v3/<area>/<area>.yaml` (the `
 
 Notes:
 
-- Model providers (`opencode-zeldoc`, `opencode-copilot`) manage their own config, so the `opencode` mixin is not required for them. `env-guard` (the no-.env policy) is optional.
+- Model providers (`opencode-*`) manage their own config, so the `opencode` mixin is not required for them. `env-guard` (the no-.env policy) is optional.
 - Compose a registry mixin (`docker-hub`, `gcr`, `ghcr`, `mcr`) per registry the in-sandbox Docker engine pulls from.
-- Every set should include at least one model provider (`opencode-zeldoc` and/or `opencode-copilot`).
+- Every set should include at least one model provider.
 
-## Model providers (opencode-zeldoc / opencode-copilot)
+## Model providers
+
+Pick the providers you use. Sign-in providers need no secret; API-key providers declare a required host secret and inject it through the proxy (the sandbox never sees the real key).
+
+| Provider mixin | Connection | Host secret |
+| -------------- | ---------- | ----------- |
+| `opencode-go` | OpenCode account sign-in | none |
+| `opencode-chatgpt` | ChatGPT plan sign-in | none |
+| `opencode-google-ai` | Google AI Ultra sign-in | none |
+| `opencode-copilot` | GitHub device-flow sign-in | none |
+| `opencode-zeldoc` | API key | `sbx secret set zeldoc` |
+| `opencode-openai-api` | API key | `sbx secret set openai` |
+| `opencode-anthropic-api` | API key | `sbx secret set anthropic` |
+| `opencode-google-gemini-api` | API key | `sbx secret set gemini` |
+| `opencode-openrouter` | API key | `sbx secret set openrouter` |
+
+Use either the sign-in mixin or the API-key mixin for the same provider, not both (they share the provider ID and API/market host; the proxy-injected key can override the sign-in token). Sign-in providers connect inside the sandbox with `/connect`; API-key providers work once the host secret is set.
 
 Provider mixins manage their own config: each runs a startup command that merges its keys (`enabled_providers`, and for Zeldoc the `plugin` list) straight into the global `~/.config/opencode/opencode.json(c)`, creating the file if it does not exist. That means they work standalone (opencode installed by any means), no `opencode` mixin required:
 
-- `enabled_providers` entries are unioned. Compose `opencode-zeldoc` and `opencode-copilot` together and both stay selectable with `/models` (each startup command only touches its own keys).
+- `enabled_providers` entries are unioned. Compose multiple provider mixins and all stay selectable with `/models` (each startup command only touches its own keys).
 - No provider mixin sets the default model; the project-level `opencode.jsonc` owns it. Commit one in the repo root (see [project-kit.md](project-kit.md)), e.g. `"model": "zeldoc/zdev"` or `"model": "github-copilot/<model-id>"`; without it opencode falls back to its own default, and `/models` always works per session.
 
 Swapping providers (or changing any mixin) only applies to new sandboxes; see "Changing mixins" below.
