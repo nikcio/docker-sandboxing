@@ -1,0 +1,39 @@
+# syntax=docker/sandbox-kit:3
+schemaVersion: "3"
+kind: mixin
+displayName: OpenCode Google AI Ultra
+description: Adds the Google AI Ultra provider to OpenCode with Google sign-in access.
+version: "1.0.0"
+
+capabilities:
+  - type: com.docker.sandbox/lifecycle@1
+    config:
+      startup:
+        - command: |
+            command -v jq > /dev/null || { echo "ERROR [google-ai]: jq is not installed" >&2; exit 1; }
+            dir="$HOME/.config/opencode"
+            file="$dir/opencode.json"
+            if [ ! -f "$file" ] && [ -f "$dir/opencode.jsonc" ]; then file="$dir/opencode.jsonc"; fi
+            mkdir -p "$dir"
+            [ -f "$file" ] || echo '{"$schema":"https://opencode.ai/config.json"}' > "$file"
+            tmp="$(mktemp "$dir/.google-ai.XXXXXX")"
+            trap 'rm -f "$tmp"' EXIT
+            if jq -e --arg p google-ai-plan 'if type == "object" then .enabled_providers = (((.enabled_providers // []) + [$p]) | unique) else error end' "$file" > "$tmp" 2>/dev/null; then
+              if ! cmp -s "$file" "$tmp"; then
+                chmod --reference="$file" "$tmp" 2>/dev/null || chmod 0644 "$tmp"
+                mv -f "$tmp" "$file"
+              fi
+            else
+              echo "WARNING [google-ai]: could not update $file (invalid JSON?): leaving untouched" >&2
+            fi
+          user: "agent"
+          description: Enable the google-ai-plan provider in ~/.config/opencode/opencode.json(c)
+
+  - type: com.docker.sandbox/network-policy@1
+    config:
+      runtime:
+        allow:
+          # Google OAuth sign-in, token refresh, and Gemini inference.
+          - accounts.google.com:443
+          - oauth2.googleapis.com:443
+          - generativelanguage.googleapis.com:443

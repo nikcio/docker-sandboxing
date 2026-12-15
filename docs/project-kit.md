@@ -20,7 +20,7 @@ The sandbox's provider mixins do not set a default model, so the project config 
 
 Without a `model` key opencode falls back to its own default; pick a different one any time with `/models` in the TUI.
 
-Do not write `~/.config/opencode/opencode.json` from a kit; the sandbox owns that file (it is rewritten at startup for MCP wiring, and the provider mixins merge their config into it). Do not set `OPENCODE_CONFIG` either; the `opencode` mixin owns it (it points at the combined config that the mixin rebuilds from `~/.config/opencode/mixins.d/`). To contribute extra config from your kit, ship a comment-free JSON fragment at `/home/agent/.config/opencode/mixins.d/30-<name>.json` (a `files:` entry under the lifecycle capability). The opencode mixin merges it at every start (see [mixins.md](mixins.md)). Model providers are simpler: add the `opencode-zeldoc`/`opencode-copilot` mixins instead of a fragment.
+Do not overwrite `~/.config/opencode/opencode.json` from a kit; the sandbox owns that file (the `opencode` mixin seeds it and wires the MCP gateway, and the `opencode-*` provider mixins merge their keys into it). For project-level settings, commit an `opencode.jsonc` in the repo root; for model providers, compose the `opencode-*` mixins instead.
 
 ## Add an in-project kit
 

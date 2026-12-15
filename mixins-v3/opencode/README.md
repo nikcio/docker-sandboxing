@@ -1,9 +1,9 @@
 # opencode (v3)
 
 OpenCode 2 baked into the mixin layer at image build, the permissive
-opencode config written as a lifecycle file, the `mixins.d/` config
-fragment merge and sandbox MCP gateway registration at startup, and the
-locale env the template images ship none of.
+opencode config written as a lifecycle file, sandbox MCP gateway
+registration at startup, and the locale env the template images ship
+none of.
 
 ## Build / use
 
@@ -17,11 +17,11 @@ In a project's `sbxenv.yaml`, add the mixin to the `kits:` list (pin
 
 ```yaml
 kits:
-  - git+https://github.com/nikcio/docker-sandboxing.git#dir=mixins-v3/opencode   # OpenCode CLI + config + provider merge
+  - git+https://github.com/nikcio/docker-sandboxing.git#dir=mixins-v3/opencode   # OpenCode CLI + config + MCP gateway
 ```
 
-Model provider mixins (`opencode-zeldoc`, `opencode-copilot`) work without
-it, because they merge their own config into the global config file.
+Model provider mixins (`opencode-*`) work without it, because they merge
+their own config into the global config file.
 Composing it alongside them is still fine and is the common setup (it
 ships the permissive base config and the locale env).
 
@@ -51,20 +51,6 @@ pass them with an `args:` entry on the mixin's `kits:` line.
   template images ship no locale env, and without it man-db's profile
   script prints `manpath: can't set the locale` on every shell start.
   `C.UTF-8` is always present on glibc, no `locale-gen` needed.
-- **Fragment merge.** A startup command merges every
-  `~/.config/opencode/mixins.d/*.json` fragment into the combined config
-  with `jq`:
-  - Objects merge recursively; later fragments win scalar conflicts.
-  - Array-valued keys whose name starts with `enabled_` or `disabled_`
-    (e.g. `enabled_mixins`, `enabled_providers`) are unioned. That is
-    what lets third-party kit fragments compose without clobbering each
-    other.
-  - Comment-bearing `.jsonc` fragments are rejected; fragments must be
-    comment-free `.json`.
-  - No fragments (or a missing directory) yields the minimal valid
-    config, so the combined file is always loadable.
-  - The output is regenerated at every start. Edit the owning mixin (or
-    a `mixins.d/` fragment) and restart the sandbox.
 - **MCP gateway.** When the sandbox runtime injects `MCP_GATEWAY_URL`, a
   startup command registers `mcp-gateway` under `mcp.servers` in the
   global config (`~/.config/opencode/opencode.json(c)`), attaching the
@@ -83,9 +69,6 @@ pass them with an `args:` entry on the mixin's `kits:` line.
   agent home: the baked `/opt/opencode-home` tree is root-owned, so
   pointing the XDG environment at it would make opencode fail with
   `EACCES` on its first write.
-- `OPENCODE_CONFIG` is not exported as image environment: the workload's
-  entrypoint owns the launch, so compose this mixin with a workload that
-  reads the merged config, or extend it in your own kit.
 
 ## Runtime egress
 
