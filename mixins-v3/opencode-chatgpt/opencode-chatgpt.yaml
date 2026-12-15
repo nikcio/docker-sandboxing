@@ -5,48 +5,34 @@ displayName: OpenAI ChatGPT
 description: Adds the ChatGPT provider to OpenCode with ChatGPT plan sign-in.
 version: "1.0.0"
 
-capabilities:
+# Mutually exclusive with opencode-openai-api: both target api.openai.com,
+# where proxy API-key injection would override ChatGPT sign-in tokens.
+provides:
+  - io.github.nikcio/opencode-openai
 
+capabilities:
   - type: com.docker.sandbox/lifecycle@1
     config:
       startup:
-        - command:
-            - sh
-            - -c
-            - |
-              # Merge this provider's config into the global opencode config
-              # (~/.config/opencode/opencode.json(c)) so the mixin works both
-              # composed with the `opencode` mixin and standalone (opencode
-              # installed by any other means). Idempotent: re-running keeps a
-              # single "openai" entry.
-              __dir="$HOME/.config/opencode"
-              __file="$__dir/opencode.json"
-              if [ ! -f "$__file" ] && [ -f "$__dir/opencode.jsonc" ]; then
-                __file="$__dir/opencode.jsonc"
+        - command: |
+            command -v jq > /dev/null || { echo "ERROR [chatgpt]: jq is not installed" >&2; exit 1; }
+            dir="$HOME/.config/opencode"
+            file="$dir/opencode.json"
+            if [ ! -f "$file" ] && [ -f "$dir/opencode.jsonc" ]; then file="$dir/opencode.jsonc"; fi
+            mkdir -p "$dir"
+            [ -f "$file" ] || echo '{"$schema":"https://opencode.ai/config.json"}' > "$file"
+            tmp="$(mktemp "$dir/.chatgpt.XXXXXX")"
+            trap 'rm -f "$tmp"' EXIT
+            if jq -e --arg p openai 'if type == "object" then .enabled_providers = (((.enabled_providers // []) + [$p]) | unique) else error end' "$file" > "$tmp" 2>/dev/null; then
+              if ! cmp -s "$file" "$tmp"; then
+                chmod --reference="$file" "$tmp" 2>/dev/null || chmod 0644 "$tmp"
+                mv -f "$tmp" "$file"
               fi
-              mkdir -p "$__dir"
-              if ! command -v jq > /dev/null 2>&1; then
-                echo "ERROR [chatgpt]: jq is not available: cannot enable the openai provider in the global config (the base image ships jq; install it or report this)" >&2
-                exit 1
-              fi
-              if [ ! -f "$__file" ]; then
-                printf '{\n  "$schema": "https://opencode.ai/config.json"\n}\n' > "$__file"
-              fi
-              __tmp="$(mktemp "$__dir/.chatgpt.XXXXXX")"
-              if jq --arg p openai '
-                .enabled_providers = (((.enabled_providers // []) + [$p]) | unique)
-              ' "$__file" > "$__tmp" && jq -e 'type == "object"' "$__tmp" > /dev/null; then
-                mv -f "$__tmp" "$__file"
-                echo "[chatgpt] enabled provider openai in $__file"
-              else
-                rm -f "$__tmp"
-                echo "WARNING [chatgpt]: could not update $__file (invalid JSON?): leaving it untouched" >&2
-              fi
-              unset __dir __file __tmp
+            else
+              echo "WARNING [chatgpt]: could not update $file (invalid JSON?): leaving untouched" >&2
+            fi
           user: "agent"
-          description: >
-            Enable the openai provider in the global opencode config
-            (opencode.json(c)), creating the file if needed
+          description: Enable the openai provider in ~/.config/opencode/opencode.json(c)
 
   - type: com.docker.sandbox/network-policy@1
     config:

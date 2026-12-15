@@ -1,12 +1,12 @@
 # opencode-google-gemini-api (v3)
 
 Google Gemini API model provider for OpenCode: proxy-managed API key
-(`com.docker.sandbox/credential@1`, `service: gemini`), the provider config
+(`com.docker.sandbox/credential@1`, `service: google`), the provider config
 merge as a lifecycle startup hook, and the Gemini egress.
 
 Declaration-only: no image content, no build args, nothing to build. The
 credential is required and registered host-side with
-`sbx secret set gemini`.
+`sbx secret set google`.
 
 ## Build / use
 
@@ -32,7 +32,8 @@ installed by any other means.
 Use either this mixin or
 [`opencode-google-ai`](../opencode-google-ai/README.md) for Google, not both:
 the proxy injection on `generativelanguage.googleapis.com` targets the same
-host as AI Ultra inference.
+host as AI Ultra inference. Both mixins provide
+`io.github.nikcio/opencode-google`, so `sbx` rejects composing them together.
 
 ## How it works
 

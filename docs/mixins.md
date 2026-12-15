@@ -29,7 +29,7 @@ Leave the argument out to use the mixin's default when the image is built (most 
 
 | Mixin | Adds |
 | ----- | ---- |
-| `opencode` | OpenCode itself: the OpenCode CLI baked into the mixin image at build (`opencodeVersion` arg, empty = latest), permissive OpenCode config (edit/bash/webfetch allowed, because the sandbox is the isolation boundary) dropped into the global config layer, the combined provider config (`OPENCODE_CONFIG` merge), the sandbox MCP gateway registered as an OpenCode MCP server when `MCP_GATEWAY_URL` is set, and the locale env. All `opencode-*` provider mixins also work without it |
+| `opencode` | OpenCode itself: the OpenCode CLI baked into the mixin image at build (`opencodeVersion` arg, empty = latest), permissive OpenCode config (edit/bash/webfetch allowed, because the sandbox is the isolation boundary) dropped into the global config layer, the sandbox MCP gateway registered as an OpenCode MCP server when `MCP_GATEWAY_URL` is set, and the locale env. All `opencode-*` provider mixins also work without it |
 | `env-guard` | Workspace `.env` guard: removes `.env` files (clone mode) or refuses to start (direct mode). Optional, but the examples compose it |
 | `opencode-go` | OpenCode Go model provider (OpenCode account sign-in via `/connect`, provider config merged into the global opencode config, OpenCode Console/inference hosts) |
 | `opencode-chatgpt` | OpenAI ChatGPT model provider (ChatGPT plan sign-in via `/connect`, provider config merged into the global opencode config, OpenAI/ChatGPT hosts) |
@@ -38,7 +38,7 @@ Leave the argument out to use the mixin's default when the image is built (most 
 | `opencode-zeldoc` | Zeldoc.ai model provider (proxy-managed `zeldoc` key, provider config merged into the global opencode config, Zeldoc hosts) |
 | `opencode-openai-api` | OpenAI API model provider (proxy-managed `openai` key, provider config merged into the global opencode config, OpenAI API host) |
 | `opencode-anthropic-api` | Anthropic Claude model provider (proxy-managed `anthropic` key, provider config merged into the global opencode config, Anthropic API host) |
-| `opencode-google-gemini-api` | Google Gemini API model provider (proxy-managed `gemini` key, provider config merged into the global opencode config, Gemini API host) |
+| `opencode-google-gemini-api` | Google Gemini API model provider (proxy-managed `google` key, provider config merged into the global opencode config, Gemini API host) |
 | `opencode-openrouter` | OpenRouter model provider (proxy-managed `openrouter` key, provider config merged into the global opencode config, OpenRouter host) |
 | `github-cli` | git-identity setup (locks the committer to the github credential owner) + gh/git-over-HTTPS egress; `gh` ships with the base image; GitHub auth rides the built-in agent's proxy-managed `github` credential (see [github-pat.md](github-pat.md)) |
 | `repo-clone` | Clones extra GitHub repositories (from the `repositories` kit argument) into the workspace at creation, via the built-in proxy-managed `github` credential; repos the token cannot access are skipped with a warning (see the mixin's README) |
@@ -98,10 +98,10 @@ Pick the providers you use. Sign-in providers need no secret; API-key providers 
 | `opencode-zeldoc` | API key | `sbx secret set zeldoc` |
 | `opencode-openai-api` | API key | `sbx secret set openai` |
 | `opencode-anthropic-api` | API key | `sbx secret set anthropic` |
-| `opencode-google-gemini-api` | API key | `sbx secret set gemini` |
+| `opencode-google-gemini-api` | API key | `sbx secret set google` |
 | `opencode-openrouter` | API key | `sbx secret set openrouter` |
 
-Use either the sign-in mixin or the API-key mixin for the same provider, not both (they share the provider ID and API/market host; the proxy-injected key can override the sign-in token). Sign-in providers connect inside the sandbox with `/connect`; API-key providers work once the host secret is set.
+Use either the sign-in mixin or the API-key mixin for the same provider, not both (`opencode-chatgpt`/`opencode-openai-api` share `api.openai.com` and the `openai` provider ID; `opencode-google-ai`/`opencode-google-gemini-api` share `generativelanguage.googleapis.com`, where proxy-injected keys interfere with sign-in tokens). Each pair provides the same capability (`io.github.nikcio/opencode-openai` / `io.github.nikcio/opencode-google`), so `sbx` rejects composing both together. Sign-in providers connect inside the sandbox with `/connect`; API-key providers work once the host secret is set.
 
 Provider mixins manage their own config: each runs a startup command that merges its keys (`enabled_providers`, and for Zeldoc the `plugin` list) straight into the global `~/.config/opencode/opencode.json(c)`, creating the file if it does not exist. That means they work standalone (opencode installed by any means), no `opencode` mixin required:
 

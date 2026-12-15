@@ -1,9 +1,9 @@
 # opencode-go (v3)
 
 OpenCode Go model provider for OpenCode: a lifecycle startup hook that
-enables the `opencode` provider in the global opencode config, plus the
-egress the OpenCode account sign-in and inference need. No API key or host
-secret is required.
+enables the `opencode` and `opencode-go` providers in the global opencode
+config, plus the egress the OpenCode account sign-in and inference need.
+No API key or host secret is required.
 
 Declaration-only: no image content, no build args, nothing to build.
 
@@ -33,7 +33,7 @@ installed by any other means.
 - **Sign-in.** Inside the TUI run `/connect` and choose **OpenCode**, then
   sign in with your OpenCode account. There is no proxy-managed secret.
 - **Provider config.** The startup hook merges
-  `"enabled_providers": ["opencode"]` into the global
+  `"enabled_providers": ["opencode", "opencode-go"]` into the global
   `~/.config/opencode/opencode.json(c)` (creating it if missing) at every
   start. It is idempotent and never touches keys owned by other mixins.
 

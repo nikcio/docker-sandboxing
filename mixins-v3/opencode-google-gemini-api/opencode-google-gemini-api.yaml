@@ -5,12 +5,17 @@ displayName: Google Gemini API key
 description: Adds the Google Gemini provider to OpenCode with a proxy-managed API key.
 version: "1.0.0"
 
+# Mutually exclusive with opencode-google-ai: proxy API-key injection targets
+# generativelanguage.googleapis.com, shared with Google AI Ultra inference.
+provides:
+  - io.github.nikcio/opencode-google
+
 capabilities:
   - type: com.docker.sandbox/credential@1
     optional: false
-    description: Gemini API key for Google model access.
+    description: Google Gemini API key for model access.
     config:
-      service: gemini
+      service: google
       phase: runtime
       apiKey:
         name: GEMINI_API_KEY
@@ -21,43 +26,25 @@ capabilities:
   - type: com.docker.sandbox/lifecycle@1
     config:
       startup:
-        - command:
-            - sh
-            - -c
-            - |
-              # Merge this provider's config into the global opencode config
-              # (~/.config/opencode/opencode.json(c)) so the mixin works both
-              # composed with the `opencode` mixin and standalone (opencode
-              # installed by any other means). Idempotent: re-running keeps a
-              # single "google" entry.
-              __dir="$HOME/.config/opencode"
-              __file="$__dir/opencode.json"
-              if [ ! -f "$__file" ] && [ -f "$__dir/opencode.jsonc" ]; then
-                __file="$__dir/opencode.jsonc"
+        - command: |
+            command -v jq > /dev/null || { echo "ERROR [google]: jq is not installed" >&2; exit 1; }
+            dir="$HOME/.config/opencode"
+            file="$dir/opencode.json"
+            if [ ! -f "$file" ] && [ -f "$dir/opencode.jsonc" ]; then file="$dir/opencode.jsonc"; fi
+            mkdir -p "$dir"
+            [ -f "$file" ] || echo '{"$schema":"https://opencode.ai/config.json"}' > "$file"
+            tmp="$(mktemp "$dir/.google.XXXXXX")"
+            trap 'rm -f "$tmp"' EXIT
+            if jq -e --arg p google 'if type == "object" then .enabled_providers = (((.enabled_providers // []) + [$p]) | unique) else error end' "$file" > "$tmp" 2>/dev/null; then
+              if ! cmp -s "$file" "$tmp"; then
+                chmod --reference="$file" "$tmp" 2>/dev/null || chmod 0644 "$tmp"
+                mv -f "$tmp" "$file"
               fi
-              mkdir -p "$__dir"
-              if ! command -v jq > /dev/null 2>&1; then
-                echo "ERROR [gemini]: jq is not available: cannot enable the google provider in the global config (the base image ships jq; install it or report this)" >&2
-                exit 1
-              fi
-              if [ ! -f "$__file" ]; then
-                printf '{\n  "$schema": "https://opencode.ai/config.json"\n}\n' > "$__file"
-              fi
-              __tmp="$(mktemp "$__dir/.gemini.XXXXXX")"
-              if jq --arg p google '
-                .enabled_providers = (((.enabled_providers // []) + [$p]) | unique)
-              ' "$__file" > "$__tmp" && jq -e 'type == "object"' "$__tmp" > /dev/null; then
-                mv -f "$__tmp" "$__file"
-                echo "[gemini] enabled provider google in $__file"
-              else
-                rm -f "$__tmp"
-                echo "WARNING [gemini]: could not update $__file (invalid JSON?): leaving it untouched" >&2
-              fi
-              unset __dir __file __tmp
+            else
+              echo "WARNING [google]: could not update $file (invalid JSON?): leaving untouched" >&2
+            fi
           user: "agent"
-          description: >
-            Enable the google provider in the global opencode config
-            (opencode.json(c)), creating the file if needed
+          description: Enable the google provider in ~/.config/opencode/opencode.json(c)
 
   - type: com.docker.sandbox/network-policy@1
     config:

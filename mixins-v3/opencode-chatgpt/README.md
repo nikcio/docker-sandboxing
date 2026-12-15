@@ -30,12 +30,16 @@ installed by any other means.
 
 Use either this mixin or [`opencode-openai-api`](../opencode-openai-api/README.md)
 for OpenAI, not both: the API-key mixin's proxy injection targets the same
-`api.openai.com` host as ChatGPT's model discovery.
+`api.openai.com` host as ChatGPT's model discovery. Both mixins provide
+`io.github.nikcio/opencode-openai`, so `sbx` rejects composing them together.
 
 ## How it works
 
 - **Sign-in.** Inside the TUI run `/connect` and choose **OpenAI**, then
-  sign in with ChatGPT. The token stays inside the sandbox VM.
+  sign in with ChatGPT. Because sign-in uses a localhost OAuth callback
+  that the host browser cannot reach inside the sandbox VM, copy the final
+  `http://127.0.0.1:...` redirect URL from your browser's address bar and
+  paste it into `/connect`. The token stays inside the sandbox VM.
 - **Provider config.** The startup hook merges
   `"enabled_providers": ["openai"]` into the global
   `~/.config/opencode/opencode.json(c)` (creating it if missing) at every

@@ -31,12 +31,17 @@ installed by any other means.
 Use either this mixin or
 [`opencode-google-gemini-api`](../opencode-google-gemini-api/README.md) for
 Google, not both: the API-key mixin's proxy injection targets the same
-`generativelanguage.googleapis.com` host as AI Ultra inference.
+`generativelanguage.googleapis.com` host as AI Ultra inference. Both mixins
+provide `io.github.nikcio/opencode-google`, so `sbx` rejects composing them
+together.
 
 ## How it works
 
 - **Sign-in.** Inside the TUI run `/connect` and choose **Google AI Ultra
-  plan**, then sign in with Google. The token stays inside the sandbox VM.
+  plan**, then sign in with Google. Because sign-in uses a localhost OAuth
+  callback that the host browser cannot reach inside the sandbox VM, copy
+  the final `http://127.0.0.1:...` redirect URL from your browser's address
+  bar and paste it into `/connect`. The token stays inside the sandbox VM.
 - **Provider config.** The startup hook merges
   `"enabled_providers": ["google-ai-plan"]` into the global
   `~/.config/opencode/opencode.json(c)` (creating it if missing) at every

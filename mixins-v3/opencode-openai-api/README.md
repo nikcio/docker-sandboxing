@@ -31,7 +31,8 @@ installed by any other means.
 
 Use either this mixin or [`opencode-chatgpt`](../opencode-chatgpt/README.md)
 for OpenAI, not both: the proxy injection on `api.openai.com` can override
-ChatGPT's sign-in token during model discovery.
+ChatGPT's sign-in token during model discovery. Both mixins provide
+`io.github.nikcio/opencode-openai`, so `sbx` rejects composing them together.
 
 ## How it works
 
