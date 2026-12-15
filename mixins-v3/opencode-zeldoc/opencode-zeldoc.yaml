@@ -1,7 +1,7 @@
 # syntax=docker/sandbox-kit:3
 schemaVersion: "3"
 kind: mixin
-displayName: Zeldoc.ai
+displayName: OpenCode Zeldoc.ai
 description: Adds the Zeldoc.ai provider to OpenCode with a proxy-managed API key.
 version: "1.0.0"
 

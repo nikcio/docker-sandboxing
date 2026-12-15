@@ -31,9 +31,7 @@ installed by any other means.
 Use either this mixin or
 [`opencode-google-gemini-api`](../opencode-google-gemini-api/README.md) for
 Google, not both: the API-key mixin's proxy injection targets the same
-`generativelanguage.googleapis.com` host as AI Ultra inference. Both mixins
-provide `io.github.nikcio/opencode-google`, so `sbx` rejects composing them
-together.
+`generativelanguage.googleapis.com` host as AI Ultra inference.
 
 ## How it works
 

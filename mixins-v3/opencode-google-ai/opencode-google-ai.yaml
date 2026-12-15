@@ -1,15 +1,9 @@
 # syntax=docker/sandbox-kit:3
 schemaVersion: "3"
 kind: mixin
-displayName: Google AI Ultra
+displayName: OpenCode Google AI Ultra
 description: Adds the Google AI Ultra provider to OpenCode with Google sign-in access.
 version: "1.0.0"
-
-# Mutually exclusive with opencode-google-gemini-api: both target
-# generativelanguage.googleapis.com, where proxy API-key injection would
-# interfere with Google AI Ultra sign-in requests.
-provides:
-  - io.github.nikcio/opencode-google
 
 capabilities:
   - type: com.docker.sandbox/lifecycle@1

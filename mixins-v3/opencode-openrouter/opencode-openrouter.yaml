@@ -1,7 +1,7 @@
 # syntax=docker/sandbox-kit:3
 schemaVersion: "3"
 kind: mixin
-displayName: OpenRouter API key
+displayName: OpenCode OpenRouter API key
 description: Adds the OpenRouter provider to OpenCode with a proxy-managed API key.
 version: "1.0.0"
 

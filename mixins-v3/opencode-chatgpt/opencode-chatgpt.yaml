@@ -1,14 +1,9 @@
 # syntax=docker/sandbox-kit:3
 schemaVersion: "3"
 kind: mixin
-displayName: OpenAI ChatGPT
+displayName: OpenCode OpenAI ChatGPT
 description: Adds the ChatGPT provider to OpenCode with ChatGPT plan sign-in.
 version: "1.0.0"
-
-# Mutually exclusive with opencode-openai-api: both target api.openai.com,
-# where proxy API-key injection would override ChatGPT sign-in tokens.
-provides:
-  - io.github.nikcio/opencode-openai
 
 capabilities:
   - type: com.docker.sandbox/lifecycle@1

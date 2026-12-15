@@ -1,14 +1,9 @@
 # syntax=docker/sandbox-kit:3
 schemaVersion: "3"
 kind: mixin
-displayName: OpenAI API key
+displayName: OpenCode OpenAI API key
 description: Adds the OpenAI provider to OpenCode with a proxy-managed API key.
 version: "1.0.0"
-
-# Mutually exclusive with opencode-chatgpt: proxy API-key injection targets
-# api.openai.com, which overrides ChatGPT sign-in tokens during model discovery.
-provides:
-  - io.github.nikcio/opencode-openai
 
 capabilities:
   - type: com.docker.sandbox/credential@1

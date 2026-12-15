@@ -101,7 +101,7 @@ Pick the providers you use. Sign-in providers need no secret; API-key providers 
 | `opencode-google-gemini-api` | API key | `sbx secret set google` |
 | `opencode-openrouter` | API key | `sbx secret set openrouter` |
 
-Use either the sign-in mixin or the API-key mixin for the same provider, not both (`opencode-chatgpt`/`opencode-openai-api` share `api.openai.com` and the `openai` provider ID; `opencode-google-ai`/`opencode-google-gemini-api` share `generativelanguage.googleapis.com`, where proxy-injected keys interfere with sign-in tokens). Each pair provides the same capability (`io.github.nikcio/opencode-openai` / `io.github.nikcio/opencode-google`), so `sbx` rejects composing both together. Sign-in providers connect inside the sandbox with `/connect`; API-key providers work once the host secret is set.
+Use either the sign-in mixin or the API-key mixin for the same provider, not both (`opencode-chatgpt`/`opencode-openai-api` share `api.openai.com` and the `openai` provider ID; `opencode-google-ai`/`opencode-google-gemini-api` share `generativelanguage.googleapis.com`, where proxy-injected keys interfere with sign-in tokens). Sign-in providers connect inside the sandbox with `/connect`; API-key providers work once the host secret is set.
 
 Provider mixins manage their own config: each runs a startup command that merges its keys (`enabled_providers`, and for Zeldoc the `plugin` list) straight into the global `~/.config/opencode/opencode.json(c)`, creating the file if it does not exist. That means they work standalone (opencode installed by any means), no `opencode` mixin required:
 

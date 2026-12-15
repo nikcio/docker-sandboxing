@@ -1,14 +1,9 @@
 # syntax=docker/sandbox-kit:3
 schemaVersion: "3"
 kind: mixin
-displayName: Google Gemini API key
+displayName: OpenCode Google Gemini API key
 description: Adds the Google Gemini provider to OpenCode with a proxy-managed API key.
 version: "1.0.0"
-
-# Mutually exclusive with opencode-google-ai: proxy API-key injection targets
-# generativelanguage.googleapis.com, shared with Google AI Ultra inference.
-provides:
-  - io.github.nikcio/opencode-google
 
 capabilities:
   - type: com.docker.sandbox/credential@1

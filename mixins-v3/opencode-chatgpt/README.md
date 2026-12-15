@@ -30,8 +30,7 @@ installed by any other means.
 
 Use either this mixin or [`opencode-openai-api`](../opencode-openai-api/README.md)
 for OpenAI, not both: the API-key mixin's proxy injection targets the same
-`api.openai.com` host as ChatGPT's model discovery. Both mixins provide
-`io.github.nikcio/opencode-openai`, so `sbx` rejects composing them together.
+`api.openai.com` host as ChatGPT's model discovery.
 
 ## How it works
 
