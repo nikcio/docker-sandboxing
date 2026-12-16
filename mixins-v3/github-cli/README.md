@@ -1,10 +1,11 @@
 # github-cli (v3)
 
-GitHub egress plus a startup hook that locks the git committer identity
-to the owner of the github credential. Updates the base image's bundled
-`gh` to the newest release at install. The sandbox network policy is deny
-by default, so `gh` and git-over-HTTPS fail until these hosts are allowed.
-For pull request artifacts, compose the separate `gh-pr-artifact` mixin.
+GitHub egress, the proxy-managed `github` credential (`GH_TOKEN`
+sentinel), and a startup hook that locks the git committer identity to the
+owner of the credential. Updates the base image's bundled `gh` to the
+newest release at install. The sandbox network policy is deny by default,
+so `gh` and git-over-HTTPS fail until these hosts are allowed. For pull
+request artifacts, compose the separate `gh-pr-artifact` mixin.
 
 ## Arguments
 
@@ -27,20 +28,18 @@ For local development, point `--kit` at the directory instead:
 
 ## How it works
 
-- **Credential.** Comes from the built-in agent kit (`opencode`,
-  `shell`, `docker-agent`), which declares the proxy-managed `github`
-  service. The sandbox only sees a sentinel `GH_TOKEN` placeholder; the
-  proxy injects the real `Authorization: Bearer <token>` header on
-  requests to the GitHub domains. Register the token host-side with
-  `sbx secret set github` (see
+- **Credential.** Declares the optional proxy-managed `github` service
+  (`GH_TOKEN` sentinel) for the runtime phase. The sandbox only sees a
+  sentinel placeholder; the proxy injects the real credential on requests
+  to the GitHub domains (Bearer auth for the API and raw hosts, basic auth
+  with `x-access-token` for git over HTTPS). Register the token host-side
+  with `sbx secret set github` (see
   [docs/github-pat.md](../../docs/github-pat.md)) and approve the
   injection when sbx asks. Use a fine-grained PAT scoped to only the
-  repositories and permissions the agent needs. The mixin deliberately
-  declares no credential of its own: composition rejects two artifacts
-  defining the same service, and the built-in one already covers the
-  hosts below.
-- **Auth domains** (via the built-in credential): `api.github.com`,
-  `github.com`, and `raw.githubusercontent.com`.
+  repositories and permissions the agent needs. `repo-clone` declares the
+  same service for the install phase, so both compose without conflict.
+- **Auth domains**: `api.github.com`, `github.com`, `uploads.github.com`,
+  and `raw.githubusercontent.com`.
 - **gh CLI update.** An install hook (runs once as root at sandbox
   creation) resolves `ghVersion` (latest release by default) and
   downloads the official release tarball from GitHub into
@@ -50,7 +49,7 @@ For local development, point `--kit` at the directory instead:
   the bundled `gh`.
 - **Git identity.** A startup hook (runs as root on every boot) resolves
   the GitHub login name and email through `gh api user` — the request
-  rides the built-in proxy-managed credential, so the hook only sees the
+  rides the mixin's proxy-managed credential, so the hook only sees the
   sentinel `GH_TOKEN` — and locks the committer identity: both
   `/etc/gitconfig` and the agent's `~/.gitconfig` are written and made
   read-only (`chattr +i`), and a `/usr/local/bin/git` wrapper exports the

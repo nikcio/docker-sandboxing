@@ -1,11 +1,12 @@
 # syntax=docker/sandbox-kit:3
 # Clones extra GitHub repositories into the sandbox workspace at creation.
 #
-# Compose with the github-cli mixin: the clone authenticates through the
-# proxy-managed github credential the built-in agent kit declares (the
-# real token is injected by the proxy into requests to github.com; the
-# in-container GH_TOKEN is only a sentinel), so private repositories the
-# token can read clone fine and the token itself never enters the sandbox.
+# The clone authenticates through a proxy-managed github credential this
+# mixin declares for the install phase (the real token is injected by the
+# proxy into requests to github.com; the in-container GH_TOKEN is only a
+# sentinel), so private repositories the token can read clone fine and the
+# token itself never enters the sandbox. Compose github-cli as well for
+# runtime GitHub access and the git identity lock.
 #
 # The repository list comes from the `repositories` kit argument: one
 # `owner/repo` per line (whitespace-separated also works). In an
@@ -41,6 +42,20 @@ args:
 version: "1.0.0"
 
 capabilities:
+  - type: com.docker.sandbox/credential@1
+    optional: true
+    description: >
+      GitHub personal access token used to clone private repositories
+      during sandbox creation.
+    config:
+      service: github
+      phase: install
+      apiKey:
+        name: GH_TOKEN
+        proxyManaged: true
+        inject:
+          - {domain: github.com, scheme: basic, username: x-access-token}
+
   - type: com.docker.sandbox/lifecycle@1
     config:
       install:

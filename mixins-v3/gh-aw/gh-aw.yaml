@@ -4,17 +4,18 @@ kind: mixin
 displayName: GitHub Agentic Workflows
 description: Installs the gh-aw extension and agent skill for GitHub Agentic Workflows.
 
-# No credential entry: the built-in agent kits (opencode, shell,
-# docker-agent) already declare the `github` credential, and composition
-# conflicts when two artifacts define the same (service, phase). Register
-# the token host-side with `sbx secret set github`
-# (see ../../docs/github-pat.md).
+# GitHub auth comes from the required github-cli mixin, which declares the
+# proxy-managed `github` credential. Register the token host-side with
+# `sbx secret set github` (see ../../docs/github-pat.md).
 
 args:
   ghAwVersion:
     default: "latest"
     pattern: '^(latest|v?[0-9]+(\.[0-9]+)*)$'
     description: gh-aw extension version (`latest` or a release with an optional leading `v`).
+
+requires:
+  - github-cli
 
 version: "1.0.0"
 

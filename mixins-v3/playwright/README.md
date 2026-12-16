@@ -42,12 +42,16 @@ docker buildx build -f mixins-v3/playwright/playwright.yaml -t my/playwright-mix
   ships as image environment.
 - The headless shell's shared-library closure (minus the glibc/libstdc++
   family, which the base owns) ships under `/opt/ms-playwright-deps/lib`,
-  with `RUNPATH` patched directly onto `chrome-headless-shell` and its
-  bundled libraries via `patchelf` so Chromium runs in both login and
-  non-login shells without setting `LD_LIBRARY_PATH` globally. Fonts and
-  fontconfig config are copied alongside it. Additional browsers can be
-  installed at runtime with `npx playwright install` using the egress
-  below.
+  with `RUNPATH` patched via `patchelf` onto every baked ELF file in
+  `/opt/ms-playwright` (the browser, helper binaries, and bundled
+  libraries) so Chromium runs in both login and non-login shells without
+  setting `LD_LIBRARY_PATH` globally. Fonts and fontconfig config are
+  copied alongside it. The browser tree is owned by the agent user, so
+  additional browsers can be installed at runtime with
+  `npx playwright install` using the egress below; runtime downloads are
+  not patched, so launch them with
+  `LD_LIBRARY_PATH=/opt/ms-playwright-deps/lib` on bases that lack
+  Chromium's system libraries.
 - The sandbox has no display server, so everything runs headless.
 - The version resolves the pinned tag at build, so the image is a
   snapshot: rebuild (or pin via `playwrightVersion`) to update it.

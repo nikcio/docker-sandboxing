@@ -35,13 +35,20 @@ RUN set -e; \
     for f in /out/opt/ms-playwright-deps/lib/*.so*; do \
       patchelf --set-rpath '$ORIGIN' "$f"; \
     done; \
-    patchelf --set-rpath '/opt/ms-playwright-deps/lib:$ORIGIN' "$SHELL_BIN"; \
+    # Patch every ELF file in the baked browser tree (the shell, helper
+    # executables, and bundled shared libraries), not just the main binary.
+    find /opt/ms-playwright -type f | while IFS= read -r f; do \
+      if patchelf --print-rpath "$f" >/dev/null 2>&1; then \
+        patchelf --set-rpath '/opt/ms-playwright-deps/lib:$ORIGIN' "$f"; \
+      fi; \
+    done; \
     cp -a --parents /usr/share/fonts /etc/fonts /out/; \
     /out/usr/local/bin/playwright --version
 
 FROM scratch
 COPY --from=build /out/ /
 COPY --from=build /opt/playwright /opt/playwright
-COPY --from=build /opt/ms-playwright /opt/ms-playwright
+# Owned by the agent user so runtime browser installs can write here.
+COPY --from=build --chown=1000:1000 /opt/ms-playwright /opt/ms-playwright
 
 ENV PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright

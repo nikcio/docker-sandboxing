@@ -1,8 +1,8 @@
 # repo-clone (v3)
 
 Clones extra GitHub repositories into the sandbox workspace at sandbox
-creation, authenticated through the same proxy-managed GitHub token the
-`github-cli` mixin uses.
+creation, authenticated through the same proxy-managed `github` service
+the `github-cli` mixin uses at runtime.
 
 Declaration-only: no image content, nothing to build. The clone is a
 `com.docker.sandbox/lifecycle@1` install hook; the hook declares
@@ -36,9 +36,11 @@ sbx run <agent> . --kit ./mixins-v3/repo-clone
 ```
 
 For public repositories, this mixin grants its own `github.com:443`
-install-phase egress. For private repositories, the clone authenticates
-via the proxy-managed `github` credential the built-in agent kit
-declares (compose `github-cli` as well for runtime GitHub egress).
+install-phase egress and clones without a token. For private
+repositories, it declares an optional install-phase `github` credential
+(`GH_TOKEN` sentinel), so the proxy injects the stored token during the
+clone. Compose `github-cli` as well for runtime GitHub access and the
+git identity lock.
 
 ## Kit args
 
@@ -55,8 +57,8 @@ through `REPO_CLONE_REPOSITORIES`.
   each `owner/repo` entry shallow (`--depth 1`) into
   `$WORKSPACE_DIR/<repo-name>`.
 - **Auth.** Git-over-HTTPS hits `github.com`, where the proxy injects
-  the real token from the `github` secret. The token itself never enters
-  the sandbox (see
+  the real token from the `github` secret using the mixin's install-phase
+  credential. The token itself never enters the sandbox (see
   [docs/github-pat.md](../../docs/github-pat.md)). Private repositories
   the token can read clone normally; use a fine-grained PAT scoped to
   exactly the repositories you want cloned.
@@ -77,4 +79,4 @@ through `REPO_CLONE_REPOSITORIES`.
 - **Install phase:** `github.com:443` (shallow clone during sandbox
   creation).
 - **Runtime phase:** none of its own (compose `github-cli` for runtime
-  GitHub access).
+  GitHub access and the runtime `github` credential).

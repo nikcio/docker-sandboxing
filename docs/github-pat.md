@@ -29,7 +29,7 @@ sbx prompts for the token ("Enter secret:") and stores it in its secret store (t
 
 ## 3. Approve the credential binding
 
-The first time you create a sandbox, sbx asks you to approve that the `github` secret may be injected for the GitHub hosts. Approve the prompt and you're done. The credential comes from the built-in agent kit; the `github-cli` mixin only adds the git-identity setup, updates the bundled `gh`, and adds the GitHub egress, so no per-mixin configuration is needed.
+The first time you create a sandbox, sbx asks you to approve that the `github` secret may be injected for the GitHub hosts. Approve the prompt and you're done. The `github-cli` mixin declares the runtime `github` credential for `gh` and git-over-HTTPS, and `repo-clone` declares it for install-phase clones, so no per-mixin configuration is needed; compose `github-cli` to get authenticated GitHub commands at runtime.
 
 ## Rotate / remove
 

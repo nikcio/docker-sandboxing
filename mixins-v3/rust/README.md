@@ -39,7 +39,8 @@ docker buildx build -f mixins-v3/rust/rust.yaml -t my/rust-mixin:dev mixins-v3/r
   `/usr/local/bin`, and image `ENV` sets `RUSTUP_HOME=/opt/rustup`,
   `CARGO_HOME=/opt/cargo`, and appends `/opt/cargo/bin` to `PATH`, so
   `cargo`, `rustup`, and `cargo install`ed binaries work in both login
-  and non-login shells.
+  and non-login shells. Both `/opt` trees are owned by the agent user, so
+  `cargo install` and `rustup update` can write their caches and tools.
 - The toolchain resolves at build, so the image is a snapshot: rebuild
   (or pin via the build args) to update it.
 
