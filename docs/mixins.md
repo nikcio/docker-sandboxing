@@ -4,17 +4,17 @@ The premade mixins in this repo each add exactly one capability area to the sand
 
 ## Toolchains and tools
 
-Every toolchain mixin (`node`, `dotnet`, `go`, `rust`) and the tool mixins (`playwright`, `sbx`, `nikcio-openapi-codegen`, `opencode`) bake their tools into the mixin image when it is built, so every sandbox starts with the toolchain present — no install step runs at sandbox creation. The built-in Docker template image (`docker/sandbox-templates:opencode-docker`, which the built-in `opencode` agent runs on) ships no stack toolchain, so those stack mixins do the install. Python (`python3`, `pip`, `uv`) and `gh` already ship with the base image, so the `python` mixin only opens the PyPI egress and the `github-cli` mixin only sets up git identity and GitHub egress. Compose, for example, the `node` mixin and the sandbox gets a working Node.js + pnpm toolchain.
+Every toolchain mixin (`node`, `dotnet`, `go`, `rust`) and the tool mixins (`playwright`, `sbx`, `nikcio-openapi-codegen`, `opencode`) bake their tools into the mixin image when it is built, so every sandbox starts with the toolchain present — no install step runs at sandbox creation. The built-in Docker template image (`docker/sandbox-templates:opencode-docker`, which the built-in `opencode` agent runs on) ships no stack toolchain, so those stack mixins do the install. Python (`python3`, `pip`, `uv`) and `gh` already ship with the base image, so the `python` mixin only opens the PyPI egress, the `github-cli` mixin adds git identity, GitHub egress, and an install hook that refreshes `gh` to the latest release, and the `gh-pr-artifact` mixin installs the PR artifacts extension and skill at startup. Compose, for example, the `node` mixin and the sandbox gets a working Node.js + pnpm toolchain.
 
 Rules of thumb:
 
 - Toolchains land under `/opt` (or `/usr/local` for Node) with binaries on `/usr/local/bin` and profile scripts/image env where needed (`DOTNET_ROOT`, rustup, `${HOME}/go/bin`).
-- Installs run at image build only. At runtime each mixin grants exactly the egress its tools need (download hosts, docs hosts); the union of the composed mixins' `runtime:` rules is the sandbox's outbound policy.
+- Installs run at image build, except lifecycle hooks that need the created sandbox (cloning repos, refreshing a tool shipped in the base image). At runtime each mixin grants exactly the egress its tools need (download hosts, docs hosts); the union of the composed mixins' `runtime:` rules is the sandbox's outbound policy.
 - When the agent hits a blocked host at runtime, check `sbx policy log` and add the host to the owning mixin (see [troubleshooting.md](troubleshooting.md)).
 
 ## Version arguments
 
-Every mixin that installs software declares its version arguments in its `<name>.yaml` (`args:` block) and defaults to the latest version (upstream release, or the distro's latest apt package for apt installs) when no value is supplied. The values are passed as build arguments when the mixin image is built. Pin a version in `sbxenv.yaml` with an `args:` entry on the mixin's `kits:` item:
+Every mixin that installs software declares its version arguments in its `<name>.yaml` (`args:` block) and defaults to the latest version (upstream release, or the distro's latest apt package for apt installs) when no value is supplied. Most values are passed as build arguments when the mixin image is built; args read by lifecycle hooks (such as `ghVersion` and `ghPrArtifactVersion`) apply at sandbox creation. Pin a version in `sbxenv.yaml` with an `args:` entry on the mixin's `kits:` item:
 
 ```yaml
 kits:
@@ -23,7 +23,7 @@ kits:
       pnpmVersion: "10"
 ```
 
-Leave the argument out to use the mixin's default when the image is built (most mixins require a non-empty value if the argument is set). Which arguments a mixin takes is listed in its `mixins-v3/<mixin>/<mixin>.yaml` (`args:` block) and README. Version changes only apply to **new** sandboxes.
+Leave the argument out to use the mixin's default (most mixins require a non-empty value if the argument is set). Which arguments a mixin takes is listed in its `mixins-v3/<mixin>/<mixin>.yaml` (`args:` block) and README. Version changes only apply to **new** sandboxes.
 
 ## Catalog
 
@@ -40,7 +40,8 @@ Leave the argument out to use the mixin's default when the image is built (most 
 | `opencode-anthropic-api` | Anthropic Claude model provider (proxy-managed `anthropic` key, provider config merged into the global opencode config, Anthropic API host) |
 | `opencode-google-gemini-api` | Google Gemini API model provider (proxy-managed `google` key, provider config merged into the global opencode config, Gemini API host) |
 | `opencode-openrouter` | OpenRouter model provider (proxy-managed `openrouter` key, provider config merged into the global opencode config, OpenRouter host) |
-| `github-cli` | git-identity setup (locks the committer to the github credential owner) + gh/git-over-HTTPS egress; `gh` ships with the base image; GitHub auth rides the built-in agent's proxy-managed `github` credential (see [github-pat.md](github-pat.md)) |
+| `github-cli` | git-identity setup (locks the committer to the github credential owner) + gh/git-over-HTTPS egress + updates `gh` to the newest release at install (`ghVersion` arg); `gh` ships with the base image; GitHub auth rides the built-in agent's proxy-managed `github` credential (see [github-pat.md](github-pat.md)) |
+| `gh-pr-artifact` | Installs the [`gh-pr-artifact`](https://github.com/github/gh-pr-artifact) GitHub CLI extension and agent skill at startup for pull request artifacts (`ghPrArtifactVersion` arg) + GitHub egress; `gh` ships with the base image |
 | `repo-clone` | Clones extra GitHub repositories (from the `repositories` kit argument) into the workspace at creation, via the built-in proxy-managed `github` credential; repos the token cannot access are skipped with a warning (see the mixin's README) |
 | `uniform` | Uniform DXP egress: docs site, dashboard + Management API (uniform.app), Edge Delivery API (uniform.global, incl. EU + image CDN), proxy-managed `x-api-key` auth (see [uniform-api-key.md](uniform-api-key.md)) |
 | `omnium` | Omnium OMS/e-commerce egress: REST API hosts (production/test/dev, each with Swagger), tech docs, proxy-managed `Authorization: Bearer` auth (see [omnium-api-key.md](omnium-api-key.md)) |
@@ -84,6 +85,7 @@ Notes:
 - Model providers (`opencode-*`) manage their own config, so the `opencode` mixin is not required for them. `env-guard` (the no-.env policy) is optional.
 - Compose a registry mixin (`docker-hub`, `gcr`, `ghcr`, `mcr`) per registry the in-sandbox Docker engine pulls from.
 - Every set should include at least one model provider.
+- Add `gh-pr-artifact` when the agent should publish or inspect pull request artifacts with `gh pr-artifact`.
 
 ## Model providers
 
