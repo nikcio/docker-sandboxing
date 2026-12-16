@@ -1,0 +1,58 @@
+# syntax=docker/sandbox-kit:3
+schemaVersion: "3"
+kind: mixin
+displayName: GitHub Skyline
+description: Installs the gh-skyline extension for 3D contribution skylines.
+
+# No credential entry: the built-in agent kits (opencode, shell,
+# docker-agent) already declare the `github` credential, and composition
+# conflicts when two artifacts define the same (service, phase). Register
+# the token host-side with `sbx secret set github`
+# (see ../../docs/github-pat.md).
+
+args:
+  ghSkylineVersion:
+    default: "latest"
+    pattern: '^(latest|v?[0-9]+(\.[0-9]+)*)$'
+    description: gh-skyline extension version (`latest` or a release with an optional leading `v`).
+
+version: "1.0.0"
+
+capabilities:
+  - type: com.docker.sandbox/lifecycle@1
+    config:
+      startup:
+        - command: |
+            if ! command -v gh >/dev/null 2>&1; then
+              echo "gh not available; skipping gh-skyline installation" >&2
+              exit 0
+            fi
+            version='${{ kit.args.ghSkylineVersion }}'
+            pin=""
+            case "$version" in
+              ""|latest) ;;
+              v*) pin="$version" ;;
+              *) pin="v$version" ;;
+            esac
+            if ! gh extension list 2>/dev/null | grep -q 'github/gh-skyline'; then
+              if [ -n "$pin" ]; then
+                gh extension install github/gh-skyline --pin "$pin" ||
+                  echo "WARNING [gh-skyline]: could not install the extension" >&2
+              else
+                gh extension install github/gh-skyline ||
+                  echo "WARNING [gh-skyline]: could not install the extension" >&2
+              fi
+            fi
+          user: "agent"
+          env: [GH_TOKEN]
+          description: >
+            Install the gh-skyline 3D contribution skyline extension with gh
+            when it is not already installed
+
+  - type: com.docker.sandbox/network-policy@1
+    config:
+      runtime:
+        allow:
+          - github.com
+          - "*.github.com"
+          - "*.githubusercontent.com"

@@ -4,7 +4,7 @@ The premade mixins in this repo each add exactly one capability area to the sand
 
 ## Toolchains and tools
 
-Every toolchain mixin (`node`, `dotnet`, `go`, `rust`) and the tool mixins (`playwright`, `sbx`, `nikcio-openapi-codegen`, `opencode`) bake their tools into the mixin image when it is built, so every sandbox starts with the toolchain present — no install step runs at sandbox creation. The built-in Docker template image (`docker/sandbox-templates:opencode-docker`, which the built-in `opencode` agent runs on) ships no stack toolchain, so those stack mixins do the install. Python (`python3`, `pip`, `uv`) and `gh` already ship with the base image, so the `python` mixin only opens the PyPI egress, the `github-cli` mixin adds git identity, GitHub egress, and an install hook that refreshes `gh` to the latest release, and the `gh-pr-artifact` mixin installs the PR artifacts extension and skill at startup. Compose, for example, the `node` mixin and the sandbox gets a working Node.js + pnpm toolchain.
+Every toolchain mixin (`node`, `dotnet`, `go`, `rust`) and the tool mixins (`playwright`, `sbx`, `nikcio-openapi-codegen`, `opencode`) bake their tools into the mixin image when it is built, so every sandbox starts with the toolchain present — no install step runs at sandbox creation. The built-in Docker template image (`docker/sandbox-templates:opencode-docker`, which the built-in `opencode` agent runs on) ships no stack toolchain, so those stack mixins do the install. Python (`python3`, `pip`, `uv`) and `gh` already ship with the base image, so the `python` mixin only opens the PyPI egress, the `github-cli` mixin adds git identity, GitHub egress, and an install hook that refreshes `gh` to the latest release, and the GitHub CLI extension mixins (`gh-pr-artifact`, `gh-aw`, `gh-stack`, `gh-skyline`) install their extensions and agent skills at startup. Compose, for example, the `node` mixin and the sandbox gets a working Node.js + pnpm toolchain.
 
 Rules of thumb:
 
@@ -14,7 +14,7 @@ Rules of thumb:
 
 ## Version arguments
 
-Every mixin that installs software declares its version arguments in its `<name>.yaml` (`args:` block) and defaults to the latest version (upstream release, or the distro's latest apt package for apt installs) when no value is supplied. Most values are passed as build arguments when the mixin image is built; args read by lifecycle hooks (such as `ghVersion` and `ghPrArtifactVersion`) apply at sandbox creation. Pin a version in `sbxenv.yaml` with an `args:` entry on the mixin's `kits:` item:
+Every mixin that installs software declares its version arguments in its `<name>.yaml` (`args:` block) and defaults to the latest version (upstream release, or the distro's latest apt package for apt installs) when no value is supplied. Most values are passed as build arguments when the mixin image is built; args read by lifecycle hooks (such as `ghVersion`, `ghPrArtifactVersion`, `ghAwVersion`, `ghStackVersion`, and `ghSkylineVersion`) apply at sandbox creation. Pin a version in `sbxenv.yaml` with an `args:` entry on the mixin's `kits:` item:
 
 ```yaml
 kits:
@@ -41,7 +41,10 @@ Leave the argument out to use the mixin's default (most mixins require a non-emp
 | `opencode-google-gemini-api` | Google Gemini API model provider (proxy-managed `google` key, provider config merged into the global opencode config, Gemini API host) |
 | `opencode-openrouter` | OpenRouter model provider (proxy-managed `openrouter` key, provider config merged into the global opencode config, OpenRouter host) |
 | `github-cli` | git-identity setup (locks the committer to the github credential owner) + gh/git-over-HTTPS egress + updates `gh` to the newest release at install (`ghVersion` arg); `gh` ships with the base image; GitHub auth rides the built-in agent's proxy-managed `github` credential (see [github-pat.md](github-pat.md)) |
+| `gh-aw` | Installs the [`gh-aw`](https://github.com/github/gh-aw) GitHub CLI extension and `agentic-workflows` agent skill at startup for GitHub Agentic Workflows (`ghAwVersion` arg) + GitHub egress; `gh` ships with the base image |
 | `gh-pr-artifact` | Installs the [`gh-pr-artifact`](https://github.com/github/gh-pr-artifact) GitHub CLI extension and agent skill at startup for pull request artifacts (`ghPrArtifactVersion` arg) + GitHub egress; `gh` ships with the base image |
+| `gh-skyline` | Installs the [`gh-skyline`](https://github.com/github/gh-skyline) GitHub CLI extension at startup for 3D-printable contribution skylines (`ghSkylineVersion` arg) + GitHub egress; `gh` ships with the base image |
+| `gh-stack` | Installs the [`gh-stack`](https://github.com/github/gh-stack) GitHub CLI extension and agent skill at startup for stacked pull requests (`ghStackVersion` arg) + GitHub egress; `gh` ships with the base image |
 | `repo-clone` | Clones extra GitHub repositories (from the `repositories` kit argument) into the workspace at creation, via the built-in proxy-managed `github` credential; repos the token cannot access are skipped with a warning (see the mixin's README) |
 | `uniform` | Uniform DXP egress: docs site, dashboard + Management API (uniform.app), Edge Delivery API (uniform.global, incl. EU + image CDN), proxy-managed `x-api-key` auth (see [uniform-api-key.md](uniform-api-key.md)) |
 | `omnium` | Omnium OMS/e-commerce egress: REST API hosts (production/test/dev, each with Swagger), tech docs, proxy-managed `Authorization: Bearer` auth (see [omnium-api-key.md](omnium-api-key.md)) |
@@ -86,6 +89,7 @@ Notes:
 - Compose a registry mixin (`docker-hub`, `gcr`, `ghcr`, `mcr`) per registry the in-sandbox Docker engine pulls from.
 - Every set should include at least one model provider.
 - Add `gh-pr-artifact` when the agent should publish or inspect pull request artifacts with `gh pr-artifact`.
+- Add `gh-aw` when the agent should author or compile GitHub Agentic Workflows, `gh-stack` when it should manage stacked pull requests with `gh stack`, or `gh-skyline` when it should generate contribution skylines with `gh skyline`.
 
 ## Model providers
 

@@ -1,0 +1,75 @@
+# syntax=docker/sandbox-kit:3
+schemaVersion: "3"
+kind: mixin
+displayName: GitHub Agentic Workflows
+description: Installs the gh-aw extension and agent skill for GitHub Agentic Workflows.
+
+# No credential entry: the built-in agent kits (opencode, shell,
+# docker-agent) already declare the `github` credential, and composition
+# conflicts when two artifacts define the same (service, phase). Register
+# the token host-side with `sbx secret set github`
+# (see ../../docs/github-pat.md).
+
+args:
+  ghAwVersion:
+    default: "latest"
+    pattern: '^(latest|v?[0-9]+(\.[0-9]+)*)$'
+    description: gh-aw extension version (`latest` or a release with an optional leading `v`).
+
+version: "1.0.0"
+
+capabilities:
+  - type: com.docker.sandbox/lifecycle@1
+    config:
+      startup:
+        - command: |
+            if ! command -v gh >/dev/null 2>&1; then
+              echo "gh not available; skipping gh-aw installation" >&2
+              exit 0
+            fi
+            version='${{ kit.args.ghAwVersion }}'
+            pin=""
+            case "$version" in
+              ""|latest) ;;
+              v*) pin="$version" ;;
+              *) pin="v$version" ;;
+            esac
+            if ! gh extension list 2>/dev/null | grep -q 'github/gh-aw'; then
+              if [ -n "$pin" ]; then
+                gh extension install github/gh-aw --pin "$pin" ||
+                  echo "WARNING [gh-aw]: could not install the extension" >&2
+              else
+                gh extension install github/gh-aw ||
+                  echo "WARNING [gh-aw]: could not install the extension" >&2
+              fi
+            fi
+            # The agentic-workflows skill lives in a hidden directory, so the
+            # install needs --allow-hidden-dirs and an explicit skill path.
+            # Scope the check to user-level universal/OpenCode installs:
+            # unfiltered list output also includes other agent hosts and
+            # project-scope copies, which would hide the missing skill.
+            if ! gh skill list --agent universal --scope user 2>/dev/null | grep -q 'github/gh-aw' &&
+               ! gh skill list --agent opencode --scope user 2>/dev/null | grep -q 'github/gh-aw'; then
+              if [ -n "$pin" ]; then
+                gh skill install github/gh-aw .github/skills/agentic-workflows/SKILL.md --allow-hidden-dirs --agent universal --scope user --pin "$pin" ||
+                  echo "WARNING [gh-aw]: could not install the agent skill" >&2
+              else
+                gh skill install github/gh-aw .github/skills/agentic-workflows/SKILL.md --allow-hidden-dirs --agent universal --scope user ||
+                  echo "WARNING [gh-aw]: could not install the agent skill" >&2
+              fi
+            fi
+          user: "agent"
+          env: [GH_TOKEN]
+          description: >
+            Install the gh-aw GitHub Agentic Workflows extension and
+            agentic-workflows skill with gh when they are not already
+            installed
+
+  - type: com.docker.sandbox/network-policy@1
+    config:
+      runtime:
+        allow:
+          - github.com
+          - "*.github.com"
+          - "*.githubusercontent.com"
+          - github.github.com
