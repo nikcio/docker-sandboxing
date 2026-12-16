@@ -12,3 +12,5 @@ capabilities:
         allow:
           - gcr.io:443
           - "*.gcr.io:443"
+          # Layer blob downloads redirect to Google Cloud Storage.
+          - storage.googleapis.com:443

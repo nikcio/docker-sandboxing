@@ -31,4 +31,5 @@ read them.
 
 | Domain | Why |
 | ------ | --- |
-| `ghcr.io:443`, `*.ghcr.io:443` | Registry API, manifests, and blob/layer downloads |
+| `ghcr.io:443`, `*.ghcr.io:443` | Registry API and manifests |
+| `pkg-containers.githubusercontent.com:443` | Image layer/blob download redirects |

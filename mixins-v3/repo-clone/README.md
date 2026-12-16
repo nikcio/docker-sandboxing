@@ -6,8 +6,8 @@ creation, authenticated through the same proxy-managed GitHub token the
 
 Declaration-only: no image content, nothing to build. The clone is a
 `com.docker.sandbox/lifecycle@1` install hook; the hook declares
-`env: [WORKSPACE_DIR]` explicitly — hook environments are
-deny-by-default.
+`env: [WORKSPACE_DIR, REPO_CLONE_REPOSITORIES]` explicitly — hook
+environments are deny-by-default.
 
 ## Build / use
 
@@ -35,11 +35,10 @@ For local development, point `--kit` at the directory instead:
 sbx run <agent> . --kit ./mixins-v3/repo-clone
 ```
 
-The `github-cli` mixin is required in the same sandbox (for the
-`github.com` egress): the clone authenticates via the proxy-managed
-`github` credential the built-in agent kit declares. Public repositories
-also clone fine as long as `github.com` egress is allowed (the
-`github-cli` mixin allows it).
+For public repositories, this mixin grants its own `github.com:443`
+install-phase egress. For private repositories, the clone authenticates
+via the proxy-managed `github` credential the built-in agent kit
+declares (compose `github-cli` as well for runtime GitHub egress).
 
 ## Kit args
 
@@ -47,9 +46,8 @@ also clone fine as long as `github.com` egress is allowed (the
 | --- | ------- | ----------- |
 | `repositories` | *(empty)* | Repos to clone, one `owner/repo` per line (whitespace separated works too) |
 
-The value is interpolated into a single-quoted shell string, so a `'` in
-a repository name would break the quoting. Stick to `owner/repo` names
-(they cannot contain quotes anyway).
+Validated against an `owner/repo` pattern and passed to the install hook
+through `REPO_CLONE_REPOSITORIES`.
 
 ## How it works
 
@@ -74,7 +72,9 @@ a repository name would break the quoting. Stick to `owner/repo` names
   recreate (see "Changing mixins" in
   [docs/mixins.md](../../docs/mixins.md)).
 
-## Runtime egress
+## Egress
 
-None of its own: `github.com` comes from the `github-cli` mixin
-(required in the same sandbox).
+- **Install phase:** `github.com:443` (shallow clone during sandbox
+  creation).
+- **Runtime phase:** none of its own (compose `github-cli` for runtime
+  GitHub access).

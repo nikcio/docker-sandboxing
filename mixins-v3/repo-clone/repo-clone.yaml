@@ -19,17 +19,14 @@
 #       args:
 #         repositories: ${{ env.args.repos }}
 #
-# The value is interpolated into a single-quoted shell string, so a `'` in
-# a repository name would break the quoting. Stick to owner/repo names
-# (they cannot contain quotes anyway).
-#
 # Repositories the token cannot access (or that do not exist) are skipped
 # with a warning, so one bad entry never fails the sandbox. Existing
 # directories are left untouched (idempotent re-creates).
 #
 # This mixin is declaration-only: the clone is a lifecycle install hook,
-# no image content. The install hook's env list names WORKSPACE_DIR
-# explicitly because hook environments are deny-by-default in v3.
+# no image content. The install hook's env list names WORKSPACE_DIR and
+# REPO_CLONE_REPOSITORIES explicitly because hook environments are
+# deny-by-default in v3.
 schemaVersion: "3"
 kind: mixin
 displayName: Repository clone
@@ -38,7 +35,9 @@ description: Adds GitHub repository cloning into the workspace at creation.
 args:
   repositories:
     default: ""
+    pattern: '^$|^\s*[A-Za-z0-9._-]+/[A-Za-z0-9._-]+(\s+[A-Za-z0-9._-]+/[A-Za-z0-9._-]+)*\s*$'
     description: GitHub repositories to clone, one owner/repo per line (empty = none).
+    env: REPO_CLONE_REPOSITORIES
 version: "1.0.0"
 
 capabilities:
@@ -49,7 +48,7 @@ capabilities:
         # script lines with spaces and breaks the syntax.
         - command: |
             set -e
-            repos="$(printf '%s' '${{ kit.args.repositories }}' | tr '\n' ' ')"
+            repos="$(printf '%s' "${REPO_CLONE_REPOSITORIES:-}" | tr '\n' ' ')"
             [ -z "$(printf '%s' "$repos" | tr -d '[:space:]')" ] && exit 0
             target="${WORKSPACE_DIR:-/home/agent/workspace}"
             mkdir -p "$target"
@@ -80,7 +79,13 @@ capabilities:
               fi
             done
           user: "agent"
-          env: [WORKSPACE_DIR]
+          env: [WORKSPACE_DIR, REPO_CLONE_REPOSITORIES]
           description: >
             Clone the repositories listed in the `repositories` kit argument
             into the workspace (skips ones the github token cannot access)
+
+  - type: com.docker.sandbox/network-policy@1
+    config:
+      install:
+        allow:
+          - github.com:443

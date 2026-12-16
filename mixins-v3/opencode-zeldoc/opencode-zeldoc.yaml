@@ -75,6 +75,7 @@ capabilities:
               echo "WARNING [zeldoc]: could not update $file (invalid JSON?): leaving untouched" >&2
             fi
           user: "agent"
+          env: [XDG_STATE_HOME]
           description: Seed ~/.local/state/opencode/model.json with variant zeldoc/zdev=high if unset
 
   - type: com.docker.sandbox/network-policy@1

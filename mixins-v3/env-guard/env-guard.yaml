@@ -64,6 +64,7 @@ capabilities:
               fi
               unset __envs __clean __f
           user: "agent"
+          env: [WORKSPACE_DIR]
           description: >
             Enforce the no-.env policy (clone mode removes offenders from
             the sandbox-local copy; direct mode refuses to start)

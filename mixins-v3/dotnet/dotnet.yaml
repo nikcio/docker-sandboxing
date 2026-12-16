@@ -8,12 +8,12 @@ description: Adds the .NET SDK.
 
 args:
   dotnetVersion:
-    default: "10.0"
+    default: "latest"
     pattern: '^(latest|[0-9]+\.[0-9]+(\.[0-9]+)*)$'
-    description: .NET SDK image tag (`10.0` = LTS, `latest`, or a full version).
+    description: .NET SDK image tag (`latest`, a channel like `10.0`, or a full version).
     buildArg: DOTNET_VERSION_ARG
 
-# The installs resolve the pinned tag (default `10.0`) at build, so the
+# The installs resolve the pinned tag (default `latest`) at build, so the
 # exact version is not knowable ahead of the build: provides the primary
 # tool unversioned and lets the descriptor's version fallback answer
 # version-constrained requires (SPEC-v3 5.2: an unversioned provide only
