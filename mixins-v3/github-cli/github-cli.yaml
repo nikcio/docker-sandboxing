@@ -18,6 +18,7 @@ args:
     default: "latest"
     pattern: '^(latest|v?[0-9]+(\.[0-9]+)*)$'
     description: GitHub CLI version to install (`latest` or a release with an optional leading `v`).
+    buildArg: GH_VERSION_ARG
 
 version: "1.1.0"
 
@@ -30,65 +31,6 @@ capabilities:
   # then re-authorizes with the real credential.
   - type: com.docker.sandbox/lifecycle@1
     config:
-      # The base image ships gh, but its version can lag the current release.
-      # Install the requested release under /usr/local/bin (which precedes
-      # /usr/bin on PATH) once at creation; failures keep the bundled gh.
-      install:
-        - command:
-            - bash
-            - -c
-            - |
-              version='${{ kit.args.ghVersion }}'
-              case "$version" in
-                ""|latest)
-                  tag="$(curl -fsSLI -o /dev/null -w '%{url_effective}' https://github.com/cli/cli/releases/latest 2>/dev/null | sed 's|.*/||')" ;;
-                v*) tag="$version" ;;
-                *) tag="v$version" ;;
-              esac
-              case "$tag" in
-                v[0-9]*) ;;
-                *)
-                  echo "WARNING [github-cli]: could not resolve the gh release; keeping the bundled gh" >&2
-                  exit 0
-                  ;;
-              esac
-              gh_version="${tag#v}"
-              gh_bin="$(command -v gh || true)"
-              current=""
-              if [ -n "$gh_bin" ]; then
-                current="$("$gh_bin" --version 2>/dev/null | sed -n 's/^gh version \([^ ]*\).*/\1/p' | head -n 1 || true)"
-              fi
-              if [ "$current" = "$gh_version" ]; then
-                exit 0
-              fi
-              case "$(uname -m)" in
-                x86_64|amd64) arch=amd64 ;;
-                aarch64|arm64) arch=arm64 ;;
-                armv6l|armv7l|arm) arch=armv6 ;;
-                i386|i686) arch=386 ;;
-                *)
-                  echo "WARNING [github-cli]: unsupported architecture $(uname -m); keeping the bundled gh" >&2
-                  exit 0
-                  ;;
-              esac
-              tmp="$(mktemp -d)"
-              trap 'rm -rf "$tmp"' EXIT
-              tarball="${tmp}/gh.tar.gz"
-              dir="${tmp}/gh_${gh_version}_linux_${arch}"
-              url="https://github.com/cli/cli/releases/download/${tag}/gh_${gh_version}_linux_${arch}.tar.gz"
-              if curl -fsSL "$url" -o "$tarball" &&
-                 tar -xzf "$tarball" -C "$tmp" &&
-                 [ -x "${dir}/bin/gh" ]; then
-                install -m 0755 "${dir}/bin/gh" /usr/local/bin/gh
-                echo "[github-cli] installed gh ${tag}"
-              else
-                echo "WARNING [github-cli]: could not install gh ${tag}; keeping the bundled gh" >&2
-              fi
-          user: "root"
-          description: >
-            Install the requested (default latest) GitHub CLI release so the
-            sandbox does not stay on the base image's bundled gh
-
       startup:
         - command:
             - bash

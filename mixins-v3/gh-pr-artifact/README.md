@@ -38,7 +38,8 @@ For local development, point `--kit` at the directory instead:
   credential of its own because composition rejects two artifacts defining
   the same service.
 - **Startup hook.** Runs as the agent user on every boot, checks whether
-  the extension and skill are installed, and runs
+  the extension is installed and whether the skill exists at user scope for
+  universal or OpenCode, and runs
   `gh extension install github/gh-pr-artifact` and
   `gh skill install github/gh-pr-artifact gh-pr-artifact --agent universal
   --scope user` when they are missing (pinning both with `--pin` when
