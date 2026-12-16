@@ -101,6 +101,8 @@ Full walkthrough (prerequisites, first run, daily use): [docs/getting-started.md
 
 Full mixin details: [docs/mixins.md](docs/mixins.md).
 
+Prebuilt [kit sets](sets/README.md) bundle the common use cases into one published kit reference (`docker.io/nikcio/sbx-set-<name>:vX.Y.Z`), e.g. Node.js, .NET, Python, Go, Rust, full stack, and browser automation. Add a set as a single `kits:` entry instead of listing each mixin.
+
 ---
 
 ## Developing this repo
@@ -119,6 +121,9 @@ Everything below is for developing the mixins in this repo.
 │   └── <area>/                       # one single-purpose premade mixin per area (kind: mixin):
 │   │                                 #   network rules, env vars, credentials, baked-in tools,
 │   │                                 #   composed explicitly at launch (--kit flags or kits: list)
+├── sets/                             # prebuilt kit sets for generic use cases (kind: set):
+│                                     #   each <name>/<name>.yaml composes published mixins
+│                                     #   into one set image, published on release
 ├── examples/*.sbxenv.yaml            # consumer environment examples (one per stack),
 │                                     #   composing this repo's mixins
 ├── docs/                             # user guides (see above)
@@ -129,8 +134,9 @@ Everything below is for developing the mixins in this repo.
 
 The sandboxes run Docker's built-in agents (e.g. `agent: opencode`, on Docker's
 [`docker/sandbox-templates:opencode-docker`](https://docs.docker.com/ai/sandboxes/)
-image). No images are published from this repo, and there are no kits. Each
-mixin owns its own tools, locale env, and network rules; stack toolchains
+image). Releases publish the mixins referenced by `sets/` and the sets
+themselves to Docker Hub, while examples and direct mixin consumption stay
+git-referenced. Each mixin owns its own tools, locale env, and network rules; stack toolchains
 (Node, .NET, Go, Rust) are baked into the mixin images at build via
 the `mixins-v3/<stack>` mixins, so every sandbox starts with the toolchain
 present. Python, pip, uv, and gh ship with the base image; the `python`

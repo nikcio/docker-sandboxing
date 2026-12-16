@@ -1,0 +1,17 @@
+# syntax=docker/sandbox-kit:3
+# Published as docker.io/nikcio/sbx-set-opencode-browser:vX.Y.Z (kind: mixin).
+schemaVersion: "3"
+kind: set
+displayName: OpenCode - Browser automation
+description: Adds the shared OpenCode baseline with Node.js and Playwright browser tests.
+version: "1.0.0"
+
+# x-release-please-start-version
+kits:
+  - ref: docker.io/nikcio/sbx-mixin-opencode:v5.1.0
+  - ref: docker.io/nikcio/sbx-mixin-env-guard:v5.1.0
+  - ref: docker.io/nikcio/sbx-mixin-opencode-zeldoc:v5.1.0
+  - ref: docker.io/nikcio/sbx-mixin-github-cli:v5.1.0
+  - ref: docker.io/nikcio/sbx-mixin-node:v5.1.0
+  - ref: docker.io/nikcio/sbx-mixin-playwright:v5.1.0
+# x-release-please-end-version

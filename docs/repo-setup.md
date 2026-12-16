@@ -8,6 +8,7 @@ One-time setup that makes this repo's automations work: CI on every PR and relea
 | -------- | ------- | ----- |
 | Validate (`validate.yml`) | every PR, pushes to `main`, manual | nothing, works out of the box |
 | Release Please (`release-please.yml`) | pushes to `main` | a GitHub App (steps 1 and 2) |
+| Publish kits (`publish.yml`) | release published | Docker Hub secrets (step 2) |
 
 Validate runs `sbx kit pack` on every mixin (the offline equivalent of `sbx kit validate`). No secrets involved.
 
@@ -33,6 +34,8 @@ Settings → Secrets and variables → Actions → **New repository secret**:
 | ------ | ----- |
 | `APP_CLIENT_ID` | the GitHub App's Client ID from step 1 |
 | `APP_PRIVATE_KEY` | full contents of the `.pem` from step 1 |
+| `DOCKERHUB_USERNAME` | Docker Hub account that owns the `docker.io/nikcio` namespace |
+| `DOCKERHUB_TOKEN` | Docker Hub access token with read/write permission for pushing the published mixins and sets |
 
 ## 3. Protect `main`
 
@@ -53,5 +56,6 @@ The release PR is an ordinary PR: it runs the same checks and must pass before y
 1. Conventional Commits (`feat`/`fix`/`deps`) land on `main`.
 2. Release Please opens or updates a release PR (CHANGELOG entry and the `&ref=` pins in the examples).
 3. You merge the release PR, which tags `vX.Y.Z` and publishes the GitHub release.
+4. The Publish kits workflow builds the component mixins referenced by `sets/` and the sets, pushing each as `vX.Y.Z` and `latest` to Docker Hub.
 
 Commit and versioning conventions: [agent-guidance/commit-messages.md](../agent-guidance/commit-messages.md), [agent-guidance/versioning.md](../agent-guidance/versioning.md).

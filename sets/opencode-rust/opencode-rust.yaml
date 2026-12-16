@@ -1,0 +1,16 @@
+# syntax=docker/sandbox-kit:3
+# Published as docker.io/nikcio/sbx-set-opencode-rust:vX.Y.Z (kind: mixin).
+schemaVersion: "3"
+kind: set
+displayName: OpenCode - Rust
+description: Adds the shared OpenCode baseline and the Rust toolchain.
+version: "1.0.0"
+
+# x-release-please-start-version
+kits:
+  - ref: docker.io/nikcio/sbx-mixin-opencode:v5.1.0
+  - ref: docker.io/nikcio/sbx-mixin-env-guard:v5.1.0
+  - ref: docker.io/nikcio/sbx-mixin-opencode-zeldoc:v5.1.0
+  - ref: docker.io/nikcio/sbx-mixin-github-cli:v5.1.0
+  - ref: docker.io/nikcio/sbx-mixin-rust:v5.1.0
+# x-release-please-end-version

@@ -13,8 +13,12 @@ A single SemVer version for the whole repo, managed by [release-please](https://
    - `CHANGELOG.md`
    - the `&ref=vX.Y.Z` git pins in `examples/*.sbxenv.yaml`
 3. Merging the release PR tags `vX.Y.Z` and publishes the GitHub release.
+4. The Publish kits workflow builds the mixins referenced by `sets/` and the
+   sets themselves and pushes them to Docker Hub as `vX.Y.Z` (plus `latest`).
 
-No images are published from this repo. The kit runs on Docker's built-in
+Direct mixin consumption stays git-referenced: the examples pin `&ref=vX.Y.Z`
+git refs. Published set images are only the registry-backed bundles under
+`sets/` and their component mixins. The sandbox runs on Docker's built-in
 `docker/sandbox-templates:opencode-docker` image, and stack toolchains are
 baked into the mixin images at build.
 
@@ -29,7 +33,7 @@ baked into the mixin images at build.
 
 ## Rules
 
-- Never bump pinned versions by hand. The release PR owns every `x-release-please` block.
+- Never bump pinned versions by hand. The release PR owns every `x-release-please` block, including the component refs in `sets/*/*.yaml`.
 - `kit/` (the base kit) and `sbxenv.yaml` (dev env) are never bumped.
 
 ## Adding a stack
@@ -39,3 +43,5 @@ No kit needed, because stacks are mixins:
 1. A mixin directory `mixins-v3/<stack>/` with a `<stack>.yaml` descriptor
    (copy an existing stack mixin, e.g. `mixins-v3/node/`).
 2. An example in `examples/` composing the base kit plus the stack mixin.
+3. Optional: add the stack to the relevant `sets/` descriptors if it belongs
+   in a generic use-case set.

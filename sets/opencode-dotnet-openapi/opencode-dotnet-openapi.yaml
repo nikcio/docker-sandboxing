@@ -1,0 +1,17 @@
+# syntax=docker/sandbox-kit:3
+# Published as docker.io/nikcio/sbx-set-opencode-dotnet-openapi:vX.Y.Z (kind: mixin).
+schemaVersion: "3"
+kind: set
+displayName: OpenCode - .NET OpenAPI codegen
+description: Adds the shared OpenCode baseline, .NET SDK, and the C# OpenAPI code generator.
+version: "1.0.0"
+
+# x-release-please-start-version
+kits:
+  - ref: docker.io/nikcio/sbx-mixin-opencode:v5.1.0
+  - ref: docker.io/nikcio/sbx-mixin-env-guard:v5.1.0
+  - ref: docker.io/nikcio/sbx-mixin-opencode-zeldoc:v5.1.0
+  - ref: docker.io/nikcio/sbx-mixin-github-cli:v5.1.0
+  - ref: docker.io/nikcio/sbx-mixin-dotnet:v5.1.0
+  - ref: docker.io/nikcio/sbx-mixin-nikcio-openapi-codegen:v5.1.0
+# x-release-please-end-version

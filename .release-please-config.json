@@ -24,6 +24,50 @@
         {
           "type": "generic",
           "path": "examples/opencode-rust.sbxenv.yaml"
+        },
+        {
+          "type": "generic",
+          "path": "sets/opencode-node/opencode-node.yaml"
+        },
+        {
+          "type": "generic",
+          "path": "sets/opencode-dotnet/opencode-dotnet.yaml"
+        },
+        {
+          "type": "generic",
+          "path": "sets/opencode-python/opencode-python.yaml"
+        },
+        {
+          "type": "generic",
+          "path": "sets/opencode-go/opencode-go.yaml"
+        },
+        {
+          "type": "generic",
+          "path": "sets/opencode-rust/opencode-rust.yaml"
+        },
+        {
+          "type": "generic",
+          "path": "sets/opencode-fullstack/opencode-fullstack.yaml"
+        },
+        {
+          "type": "generic",
+          "path": "sets/opencode-browser/opencode-browser.yaml"
+        },
+        {
+          "type": "generic",
+          "path": "sets/opencode-dotnet-openapi/opencode-dotnet-openapi.yaml"
+        },
+        {
+          "type": "generic",
+          "path": "sets/opencode-node-openapi/opencode-node-openapi.yaml"
+        },
+        {
+          "type": "generic",
+          "path": "sets/opencode-node-docker/opencode-node-docker.yaml"
+        },
+        {
+          "type": "generic",
+          "path": "sets/opencode-node-uniform/opencode-node-uniform.yaml"
         }
       ]
     }

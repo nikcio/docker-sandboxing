@@ -64,6 +64,7 @@ After publishing to a registry, use the image reference instead. Compose
 mixins with a v3 workload (e.g. a kit you author on the spec repo's
 `opencode` workload example); see
 [Kit sets](https://docs.docker.com/ai/sandboxes/customize/author/kit-sets/).
+Prebuilt sets for common use cases live in [sets/](../sets/README.md).
 
 ## Mixins
 

@@ -67,24 +67,27 @@ Leave the argument out to use the mixin's default (most mixins require a non-emp
 
 Network hosts per mixin are listed in each `mixins-v3/<area>/<area>.yaml` (the `network-policy` capability), and each mixin ships a `mixins-v3/<area>/README.md` with usage and details.
 
-## Common sets
+## Sets
 
-| Project | Keep these kit lines |
-| ------- | -------------------- |
-| Full stack (.NET + Node + Docker + browser tests) | all lines in the example |
-| Node only | `opencode`, `env-guard`, `opencode-zeldoc`, `github-cli`, `node` |
-| .NET only | `opencode`, `env-guard`, `opencode-zeldoc`, `github-cli`, `dotnet` |
-| .NET + OpenAPI codegen (C# models) | `opencode`, `env-guard`, `opencode-zeldoc`, `github-cli`, `dotnet`, `nikcio-openapi-codegen` |
-| Python only | `opencode`, `env-guard`, `opencode-zeldoc`, `github-cli`, `python` |
-| Go only | `opencode`, `env-guard`, `opencode-zeldoc`, `github-cli`, `go` |
-| Rust only | `opencode`, `env-guard`, `opencode-zeldoc`, `github-cli`, `rust` |
-| Node + typed API client (openapi-typescript) | `opencode`, `env-guard`, `opencode-zeldoc`, `github-cli`, `node`, `openapi-ts` |
-| Node + in-sandbox Docker | `opencode`, `env-guard`, `opencode-zeldoc`, `github-cli`, `node`, `docker-hub` |
-| Node frontend with Uniform | `opencode`, `env-guard`, `opencode-zeldoc`, `github-cli`, `node`, `uniform` |
-| Browser automation | `opencode`, `env-guard`, `opencode-zeldoc`, `github-cli`, `node`, `playwright` |
+Each common use case is also published as a [kit set](../sets/README.md) (`docker.io/nikcio/sbx-set-<name>:vX.Y.Z`): add the set as a single `kits:` entry or `--kit` reference instead of the individual mixin lines. The mixin lines show what each set composes.
+
+| Project | Published set | Keep these kit lines |
+| ------- | ------------- | -------------------- |
+| Full stack (.NET + Node + Docker + browser tests) | `opencode-fullstack` | all lines in the example |
+| Node only | `opencode-node` | `opencode`, `env-guard`, `opencode-zeldoc`, `github-cli`, `node` |
+| .NET only | `opencode-dotnet` | `opencode`, `env-guard`, `opencode-zeldoc`, `github-cli`, `dotnet` |
+| .NET + OpenAPI codegen (C# models) | `opencode-dotnet-openapi` | `opencode`, `env-guard`, `opencode-zeldoc`, `github-cli`, `dotnet`, `nikcio-openapi-codegen` |
+| Python only | `opencode-python` | `opencode`, `env-guard`, `opencode-zeldoc`, `github-cli`, `python` |
+| Go only | `opencode-go` | `opencode`, `env-guard`, `opencode-zeldoc`, `github-cli`, `go` |
+| Rust only | `opencode-rust` | `opencode`, `env-guard`, `opencode-zeldoc`, `github-cli`, `rust` |
+| Node + typed API client (openapi-typescript) | `opencode-node-openapi` | `opencode`, `env-guard`, `opencode-zeldoc`, `github-cli`, `node`, `openapi-ts` |
+| Node + in-sandbox Docker | `opencode-node-docker` | `opencode`, `env-guard`, `opencode-zeldoc`, `github-cli`, `node`, `docker-hub` |
+| Node frontend with Uniform | `opencode-node-uniform` | `opencode`, `env-guard`, `opencode-zeldoc`, `github-cli`, `node`, `uniform` |
+| Browser automation | `opencode-browser` | `opencode`, `env-guard`, `opencode-zeldoc`, `github-cli`, `node`, `playwright` |
 
 Notes:
 
+- Every published set includes the Zeldoc.ai provider as the default; compose the individual mixins if you use another provider.
 - Model providers (`opencode-*`) manage their own config, so the `opencode` mixin is not required for them. `env-guard` (the no-.env policy) is optional.
 - Compose a registry mixin (`docker-hub`, `gcr`, `ghcr`, `mcr`) per registry the in-sandbox Docker engine pulls from.
 - Every set should include at least one model provider.

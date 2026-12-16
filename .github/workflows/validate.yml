@@ -42,3 +42,45 @@ jobs:
               "${mixin}"
             echo "::endgroup::"
           done
+
+      - name: Validate sets
+        run: |
+          python3 - <<'PY'
+          import json
+          import pathlib
+          import re
+          import sys
+
+          root = pathlib.Path(".")
+          version = json.loads((root / ".release-please-manifest.json").read_text())["."]
+          expected = f"v{version}"
+          errors = []
+
+          for directory in sorted(p for p in (root / "sets").iterdir() if p.is_dir()):
+              if not (directory / f"{directory.name}.yaml").is_file():
+                  errors.append(f"{directory}: missing {directory.name}.yaml")
+
+          for path in sorted(root.glob("sets/*/*.yaml")):
+              text = path.read_text()
+              for required in ('schemaVersion: "3"', "kind: set", "kits:"):
+                  if required not in text:
+                      errors.append(f"{path}: missing {required}")
+              refs = re.findall(r"^\s+- ref: (\S+)$", text, re.M)
+              if not refs:
+                  errors.append(f"{path}: no kit refs")
+              for ref in refs:
+                  match = re.fullmatch(r"docker\.io/nikcio/sbx-mixin-([a-z0-9-]+):v([0-9.]+)", ref)
+                  if not match:
+                      errors.append(f"{path}: bad ref {ref}")
+                      continue
+                  mixin, tag = match.groups()
+                  if not (root / "mixins-v3" / mixin / f"{mixin}.yaml").is_file():
+                      errors.append(f"{path}: ref {ref} has no mixin descriptor")
+                  if f"v{tag}" != expected:
+                      errors.append(f"{path}: ref {ref} is not pinned to {expected}")
+
+          if errors:
+              print("\n".join(errors), file=sys.stderr)
+              sys.exit(1)
+          print(f"Validated {len(list(root.glob('sets/*/*.yaml')))} sets at {expected}")
+          PY

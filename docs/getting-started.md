@@ -44,6 +44,8 @@ Copy the example matching your stack into your project's root and rename it `sbx
 | Go | [`examples/opencode-go.sbxenv.yaml`](../examples/opencode-go.sbxenv.yaml) |
 | Rust + cargo | [`examples/opencode-rust.sbxenv.yaml`](../examples/opencode-rust.sbxenv.yaml) |
 
+Prefer a single published kit? The [sets](../sets/README.md) package the common use cases as `docker.io/nikcio/sbx-set-<name>:vX.Y.Z`; use one as the only `kits:` entry in `sbxenv.yaml`.
+
 ## 4. Adjust the config to your project
 
 In `sbxenv.yaml`:
