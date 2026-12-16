@@ -1,5 +1,13 @@
 # Changelog
 
+## [5.1.0](https://github.com/nikcio/docker-sandboxing/compare/v5.0.0...v5.1.0) (2026-12-16)
+
+
+### Features
+
+* **mixins:** add gh-pr-artifact mixin and update gh CLI ([#228](https://github.com/nikcio/docker-sandboxing/issues/228)) ([aadf9bf](https://github.com/nikcio/docker-sandboxing/commit/aadf9bf8b44dae9b63a1eff150a284c42735ed02))
+* **mixins:** add OpenCode model provider mixins ([#226](https://github.com/nikcio/docker-sandboxing/issues/226)) ([ce67e61](https://github.com/nikcio/docker-sandboxing/commit/ce67e61b6b5eb64bb6935eb83b24536d29836ade))
+
 ## [5.0.0](https://github.com/nikcio/docker-sandboxing/compare/v4.0.0...v5.0.0) (2026-12-13)
 
 
