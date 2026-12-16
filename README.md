@@ -78,7 +78,10 @@ Full walkthrough (prerequisites, first run, daily use): [docs/getting-started.md
 | `opencode-google-gemini-api` | Google Gemini provider (proxy-managed `google` key, config, hosts) | none |
 | `opencode-openrouter` | OpenRouter provider (proxy-managed `openrouter` key, config, hosts) | none |
 | `github-cli` | git identity lock + GitHub egress + updates `gh` to the newest release at install (`gh` ships with the base image); auth rides the built-in agent's proxy-managed `github` credential | none |
+| `gh-aw` | installs the `gh-aw` CLI extension and `agentic-workflows` agent skill at startup for GitHub Agentic Workflows + GitHub egress (`gh` ships with the base image) | none |
 | `gh-pr-artifact` | installs the `gh-pr-artifact` CLI extension and agent skill for pull request artifacts at startup + GitHub egress (`gh` ships with the base image) | none |
+| `gh-skyline` | installs the `gh-skyline` CLI extension at startup for 3D-printable contribution skylines + GitHub egress (`gh` ships with the base image) | none |
+| `gh-stack` | installs the `gh-stack` CLI extension and agent skill at startup for stacked pull requests + GitHub egress (`gh` ships with the base image) | none |
 | `repo-clone` | clones extra GitHub repos (from the `repositories` kit argument) into the workspace at creation, via the built-in `github` credential; inaccessible repos are skipped | needs `github-cli` |
 | `uniform` | Uniform DXP egress: docs, dashboard + Management API, Edge Delivery API (incl. EU + image CDN), proxy-managed `x-api-key` | none |
 | `omnium` | Omnium OMS/e-commerce API egress (proxy-managed bearer token) | none |
@@ -133,8 +136,8 @@ the `mixins-v3/<stack>` mixins, so every sandbox starts with the toolchain
 present. Python, pip, uv, and gh ship with the base image; the `python`
 mixin adds only egress for them, the `github-cli` mixin adds egress,
 hooks, and updates `gh` to the newest release at install, and the
-`gh-pr-artifact` mixin installs the PR artifacts extension and skill at
-startup.
+`gh-pr-artifact`, `gh-aw`, `gh-stack`, and `gh-skyline` mixins install their
+GitHub CLI extensions and agent skills at startup.
 
 ### Working on the repo
 

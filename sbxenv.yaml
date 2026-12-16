@@ -17,9 +17,12 @@ kits:
   - ./mixins-v3/ghcr
   - ./mixins-v3/mcr
   - ./mixins-v3/uniform
-  # Git identity + GitHub egress + PR artifacts
+  # Git identity + GitHub egress + GitHub CLI extensions
   - ./mixins-v3/github-cli
+  - ./mixins-v3/gh-aw
   - ./mixins-v3/gh-pr-artifact
+  - ./mixins-v3/gh-skyline
+  - ./mixins-v3/gh-stack
   # Python/PyPI egress (Python, pip, uv ship with the base image)
   - ./mixins-v3/python
   # Toolchains
