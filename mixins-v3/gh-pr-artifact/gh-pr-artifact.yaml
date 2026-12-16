@@ -1,0 +1,67 @@
+# syntax=docker/sandbox-kit:3
+schemaVersion: "3"
+kind: mixin
+displayName: GitHub PR artifacts
+description: Installs the gh-pr-artifact extension and agent skill for pull request artifacts.
+
+# No credential entry: the built-in agent kits (opencode, shell,
+# docker-agent) already declare the `github` credential, and composition
+# conflicts when two artifacts define the same (service, phase). Register
+# the token host-side with `sbx secret set github`
+# (see ../../docs/github-pat.md).
+
+args:
+  ghPrArtifactVersion:
+    default: "latest"
+    pattern: '^(latest|v?[0-9]+(\.[0-9]+)*)$'
+    description: gh-pr-artifact extension version (`latest` or a release with an optional leading `v`).
+
+version: "1.0.0"
+
+capabilities:
+  - type: com.docker.sandbox/lifecycle@1
+    config:
+      startup:
+        - command: |
+            if ! command -v gh >/dev/null 2>&1; then
+              echo "gh not available; skipping gh-pr-artifact installation" >&2
+              exit 0
+            fi
+            version='${{ kit.args.ghPrArtifactVersion }}'
+            pin=""
+            case "$version" in
+              ""|latest) ;;
+              v*) pin="$version" ;;
+              *) pin="v$version" ;;
+            esac
+            if ! gh extension list 2>/dev/null | grep -q 'github/gh-pr-artifact'; then
+              if [ -n "$pin" ]; then
+                gh extension install github/gh-pr-artifact --pin "$pin" ||
+                  echo "WARNING [gh-pr-artifact]: could not install the extension" >&2
+              else
+                gh extension install github/gh-pr-artifact ||
+                  echo "WARNING [gh-pr-artifact]: could not install the extension" >&2
+              fi
+            fi
+            if ! gh skill list 2>/dev/null | grep -q 'github/gh-pr-artifact'; then
+              if [ -n "$pin" ]; then
+                gh skill install github/gh-pr-artifact gh-pr-artifact --agent universal --scope user --pin "$pin" ||
+                  echo "WARNING [gh-pr-artifact]: could not install the agent skill" >&2
+              else
+                gh skill install github/gh-pr-artifact gh-pr-artifact --agent universal --scope user ||
+                  echo "WARNING [gh-pr-artifact]: could not install the agent skill" >&2
+              fi
+            fi
+          user: "agent"
+          env: [GH_TOKEN]
+          description: >
+            Install the gh-pr-artifact PR artifacts extension and agent skill
+            with gh when they are not already installed
+
+  - type: com.docker.sandbox/network-policy@1
+    config:
+      runtime:
+        allow:
+          - github.com
+          - "*.github.com"
+          - "*.githubusercontent.com"
