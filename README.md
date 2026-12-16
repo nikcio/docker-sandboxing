@@ -77,7 +77,7 @@ Full walkthrough (prerequisites, first run, daily use): [docs/getting-started.md
 | `opencode-anthropic-api` | Anthropic Claude provider (proxy-managed `anthropic` key, config, hosts) | none |
 | `opencode-google-gemini-api` | Google Gemini provider (proxy-managed `google` key, config, hosts) | none |
 | `opencode-openrouter` | OpenRouter provider (proxy-managed `openrouter` key, config, hosts) | none |
-| `github-cli` | git identity lock + GitHub egress + newer `gh` release baked into the mixin image (`gh` ships with the base image); auth rides the built-in agent's proxy-managed `github` credential | none |
+| `github-cli` | git identity lock + GitHub egress + updates `gh` to the newest release at install (`gh` ships with the base image); auth rides the built-in agent's proxy-managed `github` credential | none |
 | `gh-pr-artifact` | installs the `gh-pr-artifact` CLI extension and agent skill for pull request artifacts at startup + GitHub egress (`gh` ships with the base image) | none |
 | `repo-clone` | clones extra GitHub repos (from the `repositories` kit argument) into the workspace at creation, via the built-in `github` credential; inaccessible repos are skipped | needs `github-cli` |
 | `uniform` | Uniform DXP egress: docs, dashboard + Management API, Edge Delivery API (incl. EU + image CDN), proxy-managed `x-api-key` | none |
@@ -132,7 +132,7 @@ mixin owns its own tools, locale env, and network rules; stack toolchains
 the `mixins-v3/<stack>` mixins, so every sandbox starts with the toolchain
 present. Python, pip, uv, and gh ship with the base image; the `python`
 mixin adds only egress for them, the `github-cli` mixin adds egress,
-hooks, and a newer `gh` release baked into its image, and the
+hooks, and updates `gh` to the newest release at install, and the
 `gh-pr-artifact` mixin installs the PR artifacts extension and skill at
 startup.
 

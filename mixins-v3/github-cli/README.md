@@ -1,18 +1,16 @@
 # github-cli (v3)
 
 GitHub egress plus a startup hook that locks the git committer identity
-to the owner of the github credential. Installs the requested `gh` release
-(newest by default) into the mixin image under `/usr/local/bin/gh`, which
-takes precedence over the base image's bundled `gh` on `PATH`. The sandbox
-network policy is deny by default, so `gh` and git-over-HTTPS fail until
-these hosts are allowed. For pull request artifacts, compose the separate
-`gh-pr-artifact` mixin.
+to the owner of the github credential. Updates the base image's bundled
+`gh` to the newest release at install. The sandbox network policy is deny
+by default, so `gh` and git-over-HTTPS fail until these hosts are allowed.
+For pull request artifacts, compose the separate `gh-pr-artifact` mixin.
 
 ## Arguments
 
 | Argument | Default | Description |
 | -------- | ------- | ----------- |
-| `ghVersion` | `latest` | GitHub CLI release baked into the mixin image (`latest` or a version with an optional leading `v`). |
+| `ghVersion` | `latest` | GitHub CLI release to install (`latest` or a version with an optional leading `v`). |
 
 ## Build / use
 
@@ -43,11 +41,13 @@ For local development, point `--kit` at the directory instead:
   hosts below.
 - **Auth domains** (via the built-in credential): `api.github.com`,
   `github.com`, and `raw.githubusercontent.com`.
-- **gh CLI.** The mixin image downloads the official release tarball for
-  `ghVersion` (latest release by default) and installs it as
-  `/usr/local/bin/gh`. `/usr/local/bin` precedes `/usr/bin` on `PATH`, so
-  the mixin binary wins over the base image's bundled `gh` for every hook
-  and agent command.
+- **gh CLI update.** An install hook (runs once as root at sandbox
+  creation) resolves `ghVersion` (latest release by default) and
+  downloads the official release tarball from GitHub into
+  `/usr/local/bin/gh` when it differs from the bundled version.
+  `/usr/local/bin` precedes `/usr/bin` on `PATH`, so the updated binary
+  wins for every later hook and agent command. Failures warn and keep
+  the bundled `gh`.
 - **Git identity.** A startup hook (runs as root on every boot) resolves
   the GitHub login name and email through `gh api user` — the request
   rides the built-in proxy-managed credential, so the hook only sees the
@@ -69,3 +69,7 @@ For local development, point `--kit` at the directory instead:
 | ------ | --- |
 | `github.com`, `*.github.com` | `gh` API calls, git-over-HTTPS, gists |
 | `*.githubusercontent.com` | Raw content, avatars, release assets |
+
+The install phase also allows `github.com` and `*.githubusercontent.com`
+so the gh update hook can resolve and download the release tarball at
+sandbox creation.
