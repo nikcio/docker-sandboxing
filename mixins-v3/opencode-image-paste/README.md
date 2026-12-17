@@ -40,6 +40,20 @@ bind `sbx.image_paste` to an available shortcut in OpenCode's `cli.json`.
 This uses the `xclip` helper provided by Docker Sandboxes, not a mounted host
 display socket. Use a model that supports image input.
 
+## Image files in the TUI
+
+To attach an image stored inside the sandbox instead of copying it to the host
+clipboard, press **Ctrl+Alt+F**, run `/image <path>` in the prompt, or use the
+"Attach sandbox image from file" command palette entry. Enter a path relative
+to the workspace or an absolute sandbox path (`~/` is expanded). PNG, JPEG,
+GIF, WebP, AVIF, and SVG files up to 20 MiB are supported. If the terminal
+captures **Ctrl+Alt+F**, bind `sbx.image_file` to an available shortcut in
+OpenCode's `cli.json`.
+
+This reads from the sandbox filesystem, so host files need to be in the
+workspace (or otherwise visible inside the sandbox). If OpenCode accepts a
+pasted file path directly, that continues to work as before.
+
 ## How it works
 
 - **Baked plugin.** `sbx-image-paste/tui.js` is copied into the mixin layer
@@ -48,6 +62,10 @@ display socket. Use a model that supports image input.
   `${XDG_CONFIG_HOME:-$HOME/.config}/opencode/plugins` and symlinks
   `sbx-image-paste` to the baked plugin directory when that path does not
   already exist. An existing plugin copy or symlink is left untouched.
+- **Image files.** The file command validates the path and passes it to
+  OpenCode's built-in file-path paste, which inserts the same attachment chip.
+  OpenCode's built-in file-path paste supports the listed image formats and
+  enforces the same 20 MiB limit.
 
 ## Runtime egress
 

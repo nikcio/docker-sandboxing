@@ -5,7 +5,7 @@
 schemaVersion: "3"
 kind: mixin
 displayName: OpenCode clipboard image paste
-description: Workaround for non-working built-in image paste; adds clipboard screenshot paste to the OpenCode TUI.
+description: Workaround for non-working built-in image paste; adds clipboard and file image paste to the OpenCode TUI.
 version: "1.0.0"
 
 dockerfile: opencode-image-paste.dockerfile

@@ -30,7 +30,7 @@ Leave the argument out to use the mixin's default (most mixins require a non-emp
 | Mixin | Adds |
 | ----- | ---- |
 | `opencode` | OpenCode itself: the OpenCode CLI baked into the mixin image at build (`opencodeVersion` arg, empty = latest), permissive OpenCode config (edit/bash/webfetch allowed, because the sandbox is the isolation boundary) dropped into the global config layer, the sandbox MCP gateway registered as an OpenCode MCP server when `MCP_GATEWAY_URL` is set, and the locale env. All `opencode-*` provider mixins also work without it |
-| `opencode-image-paste` | Purely a workaround because OpenCode's built-in clipboard image paste does not work in Docker Sandboxes: bakes a local TUI plugin (`sbx-image-paste`) into the mixin image at build and links it into `${XDG_CONFIG_HOME:-~/.config}/opencode/plugins` at startup to paste PNG screenshots from Docker Sandboxes' clipboard bridge as attachments on **Ctrl+Alt+V** (enable `clipboard.imagePaste` on the host; see the mixin's README) |
+| `opencode-image-paste` | Purely a workaround because OpenCode's built-in clipboard image paste does not work in Docker Sandboxes: bakes a local TUI plugin (`sbx-image-paste`) into the mixin image at build and links it into `${XDG_CONFIG_HOME:-~/.config}/opencode/plugins` at startup to paste PNG screenshots from Docker Sandboxes' clipboard bridge as attachments on **Ctrl+Alt+V** (enable `clipboard.imagePaste` on the host), or attach sandbox image files via **Ctrl+Alt+F**, `/image <path>`, or the command palette (see the mixin's README) |
 | `env-guard` | Workspace `.env` guard: removes `.env` files (clone mode) or refuses to start (direct mode). Optional, but the examples compose it |
 | `opencode-go` | OpenCode Go model provider (OpenCode account sign-in via `/connect`, provider config merged into the global opencode config, OpenCode Console/inference hosts) |
 | `opencode-chatgpt` | OpenAI ChatGPT model provider (ChatGPT plan sign-in via `/connect`, provider config merged into the global opencode config, OpenAI/ChatGPT hosts) |
@@ -91,7 +91,7 @@ Notes:
 - Every set should include at least one model provider.
 - Add `gh-pr-artifact` when the agent should publish or inspect pull request artifacts with `gh pr-artifact`.
 - Add `gh-aw` when the agent should author or compile GitHub Agentic Workflows, `gh-stack` when it should manage stacked pull requests with `gh stack`, or `gh-skyline` when it should generate contribution skylines with `gh skyline`.
-- Add `opencode-image-paste` when screenshots should be pasted into the OpenCode TUI from the host clipboard (enable `clipboard.imagePaste` on the host first).
+- Add `opencode-image-paste` when screenshots or image files should be attached in the OpenCode TUI (enable `clipboard.imagePaste` on the host for host screenshots).
 
 ## Model providers
 
