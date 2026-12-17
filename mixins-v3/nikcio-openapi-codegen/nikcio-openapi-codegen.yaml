@@ -1,10 +1,8 @@
 # syntax=docker/sandbox-kit:3
-# The v2 mixin installs the SDK + tool in create-time hooks against the
-# composed sandbox; the v3 kit bakes both into the image at build time.
 schemaVersion: "3"
 kind: mixin
 displayName: OpenAPI Code Generator (C#)
-description: Adds the Nikcio OpenAPI C# code generator and .NET SDK.
+description: Adds the Nikcio OpenAPI C# code generator.
 
 args:
   codegenVersion:
@@ -12,19 +10,17 @@ args:
     pattern: '^(latest|[0-9]+(\.[0-9]+)*)$'
     description: Nikcio.OpenApiCodeGen version (`latest` or a release version).
     buildArg: CODEGEN_VERSION_ARG
-  dotnetVersion:
-    default: "10.0"
-    pattern: '^(latest|[0-9]+\.[0-9]+(\.[0-9]+)*)$'
-    description: .NET SDK image tag (`10.0` = LTS, `latest`, or a full version).
-    buildArg: DOTNET_VERSION_ARG
 
-# The installs resolve the pinned tags (defaults `latest` / `10.0`) at
-# build, so the exact version is not knowable ahead of the build: provides
-# the primary tool unversioned and lets the descriptor's version fallback
-# answer version-constrained requires (SPEC-v3 5.2: an unversioned provide
-# only matches unconstrained requires).
+# The install resolves the pinned tag (default `latest`) at build, so the
+# exact version is not knowable ahead of the build: provides the primary
+# tool unversioned and lets the descriptor's version fallback answer
+# version-constrained requires (SPEC-v3 5.2: an unversioned provide only
+# matches unconstrained requires).
 provides:
   - nikcio-openapi-codegen
+
+requires:
+  - dotnet
 
 version: "1.0.0"
 

@@ -29,4 +29,5 @@ registry hosts at runtime.
 
 | Domain | Why |
 | ------ | --- |
-| `gcr.io:443`, `*.gcr.io:443` | Registry API, manifests, and blob/layer downloads |
+| `gcr.io:443`, `*.gcr.io:443` | Registry API and manifests |
+| `storage.googleapis.com:443` | Image layer/blob download redirects |

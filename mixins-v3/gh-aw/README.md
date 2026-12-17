@@ -16,11 +16,12 @@ Add the mixin to the `kits:` list in your project's `sbxenv.yaml` (pin
 
 ```yaml
 kits:
-  - git+https://github.com/nikcio/docker-sandboxing.git#dir=mixins-v3/gh-aw   # gh aw extension + agentic-workflows skill
+  - git+https://github.com/nikcio/docker-sandboxing.git#dir=mixins-v3/github-cli   # GitHub auth + egress
+  - git+https://github.com/nikcio/docker-sandboxing.git#dir=mixins-v3/gh-aw        # gh aw extension + agentic-workflows skill
 ```
 
-For local development, point `--kit` at the directory instead:
-`sbx run <agent> . --kit ./mixins-v3/gh-aw`.
+For local development, point `--kit` at both directories instead:
+`sbx run <agent> . --kit ./mixins-v3/github-cli --kit ./mixins-v3/gh-aw`.
 
 ## Arguments
 
@@ -30,12 +31,10 @@ For local development, point `--kit` at the directory instead:
 
 ## How it works
 
-- **Credential.** Comes from the built-in agent kit (`opencode`, `shell`,
-  `docker-agent`), which declares the proxy-managed `github` service. The
-  sandbox only sees a sentinel `GH_TOKEN` placeholder; the proxy injects
-  the real header on requests to the GitHub domains. The mixin declares no
-  credential of its own because composition rejects two artifacts defining
-  the same service.
+- **Credential.** Comes from the required `github-cli` mixin, which
+  declares the proxy-managed `github` service. The sandbox only sees a
+  sentinel `GH_TOKEN` placeholder; the proxy injects the real header on
+  requests to the GitHub domains.
 - **Startup hook.** Runs as the agent user on every boot, checks whether
   the extension is installed and whether the skill exists at user scope
   for universal or OpenCode, and runs

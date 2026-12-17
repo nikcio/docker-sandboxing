@@ -78,12 +78,12 @@ Full walkthrough (prerequisites, first run, daily use): [docs/getting-started.md
 | `opencode-anthropic-api` | Anthropic Claude provider (proxy-managed `anthropic` key, config, hosts) | none |
 | `opencode-google-gemini-api` | Google Gemini provider (proxy-managed `google` key, config, hosts) | none |
 | `opencode-openrouter` | OpenRouter provider (proxy-managed `openrouter` key, config, hosts) | none |
-| `github-cli` | git identity lock + GitHub egress + updates `gh` to the newest release at install (`gh` ships with the base image); auth rides the built-in agent's proxy-managed `github` credential | none |
-| `gh-aw` | installs the `gh-aw` CLI extension and `agentic-workflows` agent skill at startup for GitHub Agentic Workflows + GitHub egress (`gh` ships with the base image) | none |
-| `gh-pr-artifact` | installs the `gh-pr-artifact` CLI extension and agent skill for pull request artifacts at startup + GitHub egress (`gh` ships with the base image) | none |
-| `gh-skyline` | installs the `gh-skyline` CLI extension at startup for 3D-printable contribution skylines + GitHub egress (`gh` ships with the base image) | none |
-| `gh-stack` | installs the `gh-stack` CLI extension and agent skill at startup for stacked pull requests + GitHub egress (`gh` ships with the base image) | none |
-| `repo-clone` | clones extra GitHub repos (from the `repositories` kit argument) into the workspace at creation, via the built-in `github` credential; inaccessible repos are skipped | needs `github-cli` |
+| `github-cli` | git identity lock + GitHub egress + updates `gh` to the newest release at install (`gh` ships with the base image); declares the proxy-managed runtime `github` credential | none |
+| `gh-aw` | installs the `gh-aw` CLI extension and `agentic-workflows` agent skill at startup for GitHub Agentic Workflows + GitHub egress (`gh` ships with the base image) | needs `github-cli` |
+| `gh-pr-artifact` | installs the `gh-pr-artifact` CLI extension and agent skill for pull request artifacts at startup + GitHub egress (`gh` ships with the base image) | needs `github-cli` |
+| `gh-skyline` | installs the `gh-skyline` CLI extension at startup for 3D-printable contribution skylines + GitHub egress (`gh` ships with the base image) | needs `github-cli` |
+| `gh-stack` | installs the `gh-stack` CLI extension and agent skill at startup for stacked pull requests + GitHub egress (`gh` ships with the base image) | needs `github-cli` |
+| `repo-clone` | clones extra GitHub repos (from the `repositories` kit argument) into the workspace at creation, via its install-phase proxy-managed `github` credential; inaccessible repos are skipped | none (compose `github-cli` for runtime GitHub access) |
 | `uniform` | Uniform DXP egress: docs, dashboard + Management API, Edge Delivery API (incl. EU + image CDN), proxy-managed `x-api-key` | none |
 | `omnium` | Omnium OMS/e-commerce API egress (proxy-managed bearer token) | none |
 | `node` | nodejs.org + npm registry egress | none |
@@ -94,7 +94,7 @@ Full walkthrough (prerequisites, first run, daily use): [docs/getting-started.md
 | `go` | Go module proxy + checksum DB egress (`go get`/`go install`, GOTOOLCHAIN downloads) | none |
 | `rust` | crates.io + rustup egress for cargo | none |
 | `docker-hub` / `gcr` / `ghcr` / `mcr` | registry egress for the in-sandbox Docker engine, per registry | none |
-| `playwright` | Playwright + the Chromium headless shell | none |
+| `playwright` | Playwright + the Chromium headless shell | needs `node` |
 | `sbx` | the `sbx` CLI inside the sandbox (kit authoring) | none |
 | `zsh` | zsh + Oh My Zsh for the agent user (login shell set to zsh) | none |
 | `herdr` | the [Herdr](https://herdr.dev) CLI, an agent runtime; agents keep working when detached, resume from any machine | none |
@@ -135,10 +135,11 @@ mixin owns its own tools, locale env, and network rules; stack toolchains
 (Node, .NET, Go, Rust) are baked into the mixin images at build via
 the `mixins-v3/<stack>` mixins, so every sandbox starts with the toolchain
 present. Python, pip, uv, and gh ship with the base image; the `python`
-mixin adds only egress for them, the `github-cli` mixin adds egress,
-hooks, and updates `gh` to the newest release at install, and the
-`gh-pr-artifact`, `gh-aw`, `gh-stack`, and `gh-skyline` mixins install their
-GitHub CLI extensions and agent skills at startup.
+mixin adds only egress for them, the `github-cli` mixin adds egress, the
+proxy-managed `github` credential, and git-identity hooks, and updates `gh`
+to the newest release at install, and the `gh-pr-artifact`, `gh-aw`,
+`gh-stack`, and `gh-skyline` mixins install their GitHub CLI extensions and
+agent skills at startup.
 
 ### Working on the repo
 

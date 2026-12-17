@@ -4,14 +4,11 @@ kind: mixin
 displayName: GitHub CLI
 description: Updates the GitHub CLI and configures its git identity, plus GitHub network access.
 
-# No credential entry: the built-in agent kits (opencode, shell,
-# docker-agent) already declare the `github` credential, and composition
-# conflicts when two artifacts define the same (service, phase). The
-# built-in credential is proxy-managed on the same hosts this mixin needs
-# (github.com, api.github.com, raw.githubusercontent.com), so `gh` and
-# git-over-HTTPS get the real token at the proxy with only the sentinel in
-# the VM. Register it host-side with `sbx secret set github`
-# (see ../../docs/github-pat.md).
+# Declares the proxy-managed `github` credential for the runtime phase, so
+# `gh` and git-over-HTTPS work without relying on the base workload. The
+# real token stays host-side; the sandbox sees only the `GH_TOKEN` sentinel
+# and the proxy injects the token outbound. Register it host-side with
+# `sbx secret set github` (see ../../docs/github-pat.md).
 
 args:
   ghVersion:
@@ -19,9 +16,31 @@ args:
     pattern: '^(latest|v?[0-9]+(\.[0-9]+)*)$'
     description: GitHub CLI version to install (`latest` or a release with an optional leading `v`).
 
+provides:
+  - github-cli
+
 version: "1.1.0"
 
 capabilities:
+  - type: com.docker.sandbox/credential@1
+    optional: true
+    description: >
+      GitHub personal access token for the gh CLI and git over HTTPS. Use
+      a fine-grained PAT scoped to only the repositories and permissions
+      the agent needs.
+    config:
+      service: github
+      phase: runtime
+      apiKey:
+        name: GH_TOKEN
+        proxyManaged: true
+        inject:
+          - {domain: api.github.com, header: Authorization, format: "Bearer %s"}
+          # Git over HTTPS authenticates with the token as the password.
+          - {domain: github.com, scheme: basic, username: x-access-token}
+          - {domain: uploads.github.com, header: Authorization, format: "Bearer %s"}
+          - {domain: raw.githubusercontent.com, header: Authorization, format: "Bearer %s"}
+
   # The identity lock must run as root (it writes /etc/gitconfig and
   # replaces /usr/local/bin/git), so unlike the other lifecycle hooks in
   # this repo this one is not the agent user. GH_TOKEN is declared because
@@ -204,10 +223,15 @@ capabilities:
       # the tarball download to *.githubusercontent.com.
       install:
         allow:
-          - github.com
-          - "*.githubusercontent.com"
+          - github.com:443
+          - "*.githubusercontent.com:443"
       runtime:
         allow:
-          - github.com
-          - "*.github.com"
-          - "*.githubusercontent.com"
+          # The credential's inject domains must appear literally in the
+          # allow list for the phase (wildcards cover other traffic only).
+          - github.com:443
+          - api.github.com:443
+          - uploads.github.com:443
+          - raw.githubusercontent.com:443
+          - "*.github.com:443"
+          - "*.githubusercontent.com:443"
