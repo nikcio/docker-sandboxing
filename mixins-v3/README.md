@@ -72,7 +72,8 @@ mixins with a v3 workload (e.g. a kit you author on the spec repo's
 `nikcio-openapi-codegen`, `node`, `omnium`, `open-egress`,
 `openapi-ts`, `opencode`, `opencode-anthropic-api`, `opencode-chatgpt`,
 `opencode-copilot`, `opencode-go`, `opencode-google-ai`,
-`opencode-google-gemini-api`, `opencode-openai-api`, `opencode-openrouter`,
+`opencode-google-gemini-api`, `opencode-image-paste`,
+`opencode-openai-api`, `opencode-openrouter`,
 `opencode-zeldoc`, `playwright`, `python`, `repo-clone`, `rust`, `sbx`,
 `uniform`, `zsh`.
 

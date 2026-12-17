@@ -4,7 +4,7 @@ The premade mixins in this repo each add exactly one capability area to the sand
 
 ## Toolchains and tools
 
-Every toolchain mixin (`node`, `dotnet`, `go`, `rust`) and the tool mixins (`playwright`, `sbx`, `nikcio-openapi-codegen`, `opencode`) bake their tools into the mixin image when it is built, so every sandbox starts with the toolchain present — no install step runs at sandbox creation. The built-in Docker template image (`docker/sandbox-templates:opencode-docker`, which the built-in `opencode` agent runs on) ships no stack toolchain, so those stack mixins do the install. Python (`python3`, `pip`, `uv`) and `gh` already ship with the base image, so the `python` mixin only opens the PyPI egress, the `github-cli` mixin adds git identity, GitHub egress, and an install hook that refreshes `gh` to the latest release, and the GitHub CLI extension mixins (`gh-pr-artifact`, `gh-aw`, `gh-stack`, `gh-skyline`) install their extensions and agent skills at startup. Compose, for example, the `node` mixin and the sandbox gets a working Node.js + pnpm toolchain.
+Every toolchain mixin (`node`, `dotnet`, `go`, `rust`) and the tool mixins (`playwright`, `sbx`, `nikcio-openapi-codegen`, `opencode`, `opencode-image-paste`) bake their tools into the mixin image when it is built, so every sandbox starts with the toolchain present — no install step runs at sandbox creation. The built-in Docker template image (`docker/sandbox-templates:opencode-docker`, which the built-in `opencode` agent runs on) ships no stack toolchain, so those stack mixins do the install. Python (`python3`, `pip`, `uv`) and `gh` already ship with the base image, so the `python` mixin only opens the PyPI egress, the `github-cli` mixin adds git identity, GitHub egress, and an install hook that refreshes `gh` to the latest release, and the GitHub CLI extension mixins (`gh-pr-artifact`, `gh-aw`, `gh-stack`, `gh-skyline`) install their extensions and agent skills at startup. Compose, for example, the `node` mixin and the sandbox gets a working Node.js + pnpm toolchain.
 
 Rules of thumb:
 
@@ -30,6 +30,7 @@ Leave the argument out to use the mixin's default (most mixins require a non-emp
 | Mixin | Adds |
 | ----- | ---- |
 | `opencode` | OpenCode itself: the OpenCode CLI baked into the mixin image at build (`opencodeVersion` arg, empty = latest), permissive OpenCode config (edit/bash/webfetch allowed, because the sandbox is the isolation boundary) dropped into the global config layer, the sandbox MCP gateway registered as an OpenCode MCP server when `MCP_GATEWAY_URL` is set, and the locale env. All `opencode-*` provider mixins also work without it |
+| `opencode-image-paste` | OpenCode TUI plugin (`sbx-image-paste`) baked into the mixin image at build and linked into `${XDG_CONFIG_HOME:-~/.config}/opencode/plugins` at startup: pastes PNG screenshots from Docker Sandboxes' clipboard bridge as attachments on **Ctrl+Alt+V** (enable `clipboard.imagePaste` on the host; see the mixin's README) |
 | `env-guard` | Workspace `.env` guard: removes `.env` files (clone mode) or refuses to start (direct mode). Optional, but the examples compose it |
 | `opencode-go` | OpenCode Go model provider (OpenCode account sign-in via `/connect`, provider config merged into the global opencode config, OpenCode Console/inference hosts) |
 | `opencode-chatgpt` | OpenAI ChatGPT model provider (ChatGPT plan sign-in via `/connect`, provider config merged into the global opencode config, OpenAI/ChatGPT hosts) |
@@ -90,6 +91,7 @@ Notes:
 - Every set should include at least one model provider.
 - Add `gh-pr-artifact` when the agent should publish or inspect pull request artifacts with `gh pr-artifact`.
 - Add `gh-aw` when the agent should author or compile GitHub Agentic Workflows, `gh-stack` when it should manage stacked pull requests with `gh stack`, or `gh-skyline` when it should generate contribution skylines with `gh skyline`.
+- Add `opencode-image-paste` when screenshots should be pasted into the OpenCode TUI from the host clipboard (enable `clipboard.imagePaste` on the host first).
 
 ## Model providers
 

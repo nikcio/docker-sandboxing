@@ -85,7 +85,7 @@ Two one-time `sbx` settings on your host:
   sbx settings set kit.allowedSources '["docker.io/","github.com/nikcio/"]'
   ```
 
-- Optional: let the sandboxed agent read images you paste:
+- Optional: let the sandboxed agent read images you paste (compose the `opencode-image-paste` mixin to use them in the OpenCode TUI with **Ctrl+Alt+V**):
 
   ```bash
   sbx settings set clipboard.imagePaste true

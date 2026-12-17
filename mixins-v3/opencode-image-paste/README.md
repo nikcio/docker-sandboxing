@@ -1,0 +1,53 @@
+# opencode-image-paste (v3)
+
+OpenCode TUI plugin for pasting screenshots from Docker Sandboxes' PNG
+clipboard bridge into the OpenCode prompt. The plugin is baked into the
+mixin layer at image build and linked into the agent's OpenCode plugins
+directory at startup.
+
+## Build / use
+
+Add the mixin to the `kits:` list in your project's `sbxenv.yaml` (pin
+`&ref=<tag>` to a release, as the examples do):
+
+```yaml
+kits:
+  - git+https://github.com/nikcio/docker-sandboxing.git#dir=mixins-v3/opencode-image-paste   # clipboard image paste for the OpenCode TUI
+```
+
+For local development, point `--kit` at the directory instead —
+`sbx run <agent> . --kit ./mixins-v3/opencode-image-paste` — or build the
+image yourself:
+
+```bash
+docker buildx build -f mixins-v3/opencode-image-paste/opencode-image-paste.yaml -t my/opencode-image-paste-mixin:dev mixins-v3/opencode-image-paste/
+```
+
+Compose it alongside the `opencode` mixin (or any other OpenCode 2
+installation).
+
+## Clipboard images in the TUI
+
+On the host, enable Docker Sandboxes' PNG bridge with
+`sbx settings set clipboard.imagePaste true`. Copy a screenshot and press
+**Ctrl+Alt+V** in the OpenCode prompt. The local plugin reads only PNGs (up to
+8 MiB), and only when you use that shortcut. It does not change Ctrl+V, submit
+your prompt, or enable any host settings. If the terminal captures the key,
+bind `sbx.image_paste` to an available shortcut in OpenCode's `cli.json`.
+
+This uses the `xclip` helper provided by Docker Sandboxes, not a mounted host
+display socket. Use a model that supports image input.
+
+## How it works
+
+- **Baked plugin.** `sbx-image-paste/tui.js` is copied into the mixin layer
+  under `/opt/opencode-image-paste/sbx-image-paste` at build time.
+- **Startup link.** A lifecycle startup hook creates
+  `${XDG_CONFIG_HOME:-$HOME/.config}/opencode/plugins` and symlinks
+  `sbx-image-paste` to the baked plugin directory when that path does not
+  already exist. An existing plugin copy or symlink is left untouched.
+
+## Runtime egress
+
+None. The plugin only invokes the `xclip` helper provided by Docker
+Sandboxes and inserts an attachment into the running TUI.
