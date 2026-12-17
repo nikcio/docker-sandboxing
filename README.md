@@ -67,7 +67,7 @@ Full walkthrough (prerequisites, first run, daily use): [docs/getting-started.md
 | Mixin | Adds | When to compose |
 | ----- | ---- | -------- |
 | `opencode` | OpenCode itself: the OpenCode CLI baked into the mixin image at build, permissive OpenCode config (edit/bash/webfetch allowed, because the sandbox is the isolation boundary) dropped into the global config layer, the sandbox MCP gateway registered as an OpenCode MCP server when `MCP_GATEWAY_URL` is set, and the locale env (`LANG`/`LC_ALL`) | optional for model providers; all `opencode-*` provider mixins manage their own config |
-| `opencode-image-paste` | OpenCode TUI plugin (`sbx-image-paste`) baked into the mixin image and linked into the agent's OpenCode plugins directory at startup: pastes PNG screenshots from Docker Sandboxes' clipboard bridge on **Ctrl+Alt+V** (enable `clipboard.imagePaste` on the host) | none |
+| `opencode-image-paste` | Purely a workaround because OpenCode's built-in clipboard image paste does not work in Docker Sandboxes: bakes a local TUI plugin (`sbx-image-paste`) into the mixin image and links it into the agent's OpenCode plugins directory at startup to paste PNG screenshots from Docker Sandboxes' clipboard bridge on **Ctrl+Alt+V** (enable `clipboard.imagePaste` on the host) | none |
 | `env-guard` | workspace `.env` guard: removes `.env` files (clone mode) or refuses to start (direct mode) | optional |
 | `opencode-go` | OpenCode Go provider (OpenCode account sign-in, config, hosts) | none |
 | `opencode-chatgpt` | ChatGPT provider (ChatGPT plan sign-in, config, hosts) | none |

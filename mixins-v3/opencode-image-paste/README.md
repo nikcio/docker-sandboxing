@@ -1,9 +1,11 @@
 # opencode-image-paste (v3)
 
-OpenCode TUI plugin for pasting screenshots from Docker Sandboxes' PNG
-clipboard bridge into the OpenCode prompt. The plugin is baked into the
-mixin layer at image build and linked into the agent's OpenCode plugins
-directory at startup.
+**Purely a workaround:** OpenCode's built-in clipboard image paste does not
+work in Docker Sandboxes. This mixin supplies a local OpenCode TUI plugin that
+instead reads screenshots from Docker Sandboxes' PNG clipboard bridge and
+inserts them into the OpenCode prompt. The plugin is baked into the mixin layer
+at image build and linked into the agent's OpenCode plugins directory at
+startup. Remove this mixin if the built-in image paste starts working.
 
 ## Build / use
 
