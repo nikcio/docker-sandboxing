@@ -1,0 +1,26 @@
+# syntax=docker/sandbox-kit:3
+# Purely a workaround: OpenCode's built-in clipboard image paste does not work
+# in Docker Sandboxes, so this mixin supplies a local TUI plugin backed by
+# Docker's PNG clipboard bridge.
+schemaVersion: "3"
+kind: mixin
+displayName: OpenCode clipboard image paste
+description: Workaround for non-working built-in image paste; adds clipboard screenshot paste to the OpenCode TUI.
+version: "1.0.0"
+
+dockerfile: opencode-image-paste.dockerfile
+
+capabilities:
+  - type: com.docker.sandbox/lifecycle@1
+    config:
+      startup:
+        - command: |
+            dir="${XDG_CONFIG_HOME:-$HOME/.config}/opencode/plugins"
+            target="$dir/sbx-image-paste"
+            mkdir -p "$dir"
+            if [ ! -e "$target" ] && [ ! -L "$target" ]; then
+              ln -s /opt/opencode-image-paste/sbx-image-paste "$target"
+            fi
+          user: "agent"
+          env: [XDG_CONFIG_HOME]
+          description: Register the local OpenCode TUI image-paste plugin

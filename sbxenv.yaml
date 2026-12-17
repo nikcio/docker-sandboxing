@@ -9,6 +9,7 @@ agent: shell
 kits:
   # OpenCode + model providers
   - ./mixins-v3/opencode
+  - ./mixins-v3/opencode-image-paste
   - ./mixins-v3/opencode-copilot
   - ./mixins-v3/opencode-zeldoc
   # Container registries + service credentials
