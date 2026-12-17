@@ -1,5 +1,13 @@
 # Changelog
 
+## [5.2.0](https://github.com/nikcio/docker-sandboxing/compare/v5.1.0...v5.2.0) (2026-12-17)
+
+
+### Features
+
+* **mixins:** add gh-aw, gh-stack, and gh-skyline mixins ([#229](https://github.com/nikcio/docker-sandboxing/issues/229)) ([d2f22a8](https://github.com/nikcio/docker-sandboxing/commit/d2f22a840d849707fb384836e4ca8fefb0bc181b))
+* **mixins:** add opencode-image-paste mixin ([#233](https://github.com/nikcio/docker-sandboxing/issues/233)) ([d2dae4d](https://github.com/nikcio/docker-sandboxing/commit/d2dae4d685bf2b49e4b4635402db2e7d0ccfc724))
+
 ## [5.1.0](https://github.com/nikcio/docker-sandboxing/compare/v5.0.0...v5.1.0) (2026-12-16)
 
 
