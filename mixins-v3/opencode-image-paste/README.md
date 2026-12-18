@@ -40,6 +40,35 @@ bind `sbx.image_paste` to an available shortcut in OpenCode's `cli.json`.
 This uses the `xclip` helper provided by Docker Sandboxes, not a mounted host
 display socket. Use a model that supports image input.
 
+### VS Code
+
+In VS Code, **Ctrl+Alt+V** is bound to editor dictation and the integrated
+terminal does not forward the shortcut as the key sequence the plugin expects.
+To fix this, edit your VS Code keybindings:
+
+1. Open the Command Palette with **Ctrl+Shift+P** (**Cmd+Shift+P** on macOS) and
+   run **Preferences: Open Keyboard Shortcuts (JSON)**. This opens
+   `keybindings.json` (for example
+   `~/.config/Code/User/keybindings.json` on Linux).
+2. Add the entries below to the existing JSON array in `keybindings.json` and
+   save the file. If the file only contains `[]`, replace it with the full
+   array shown here.
+
+```json
+[
+  {
+    "key": "ctrl+alt+v",
+    "command": "-workbench.action.editorDictation.start"
+  },
+  {
+    "key": "ctrl+alt+v",
+    "command": "workbench.action.terminal.sendSequence",
+    "args": { "text": "\u001b\u0016" },
+    "when": "terminalFocus"
+  }
+]
+```
+
 ## How it works
 
 - **Baked plugin.** `sbx-image-paste/tui.js` is copied into the mixin layer
