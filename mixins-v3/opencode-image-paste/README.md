@@ -44,8 +44,15 @@ display socket. Use a model that supports image input.
 
 In VS Code, **Ctrl+Alt+V** is bound to editor dictation and the integrated
 terminal does not forward the shortcut as the key sequence the plugin expects.
-Add these entries to your VS Code keybindings (`keybindings.json`) so the
-terminal forwards the shortcut as the plugin's binding:
+To fix this, edit your VS Code keybindings:
+
+1. Open the Command Palette with **Ctrl+Shift+P** (**Cmd+Shift+P** on macOS) and
+   run **Preferences: Open Keyboard Shortcuts (JSON)**. This opens
+   `keybindings.json` (for example
+   `~/.config/Code/User/keybindings.json` on Linux).
+2. Add the entries below to the existing JSON array in `keybindings.json` and
+   save the file. If the file only contains `[]`, replace it with the full
+   array shown here.
 
 ```json
 [
