@@ -1,9 +1,9 @@
 # opencode (v3)
 
-OpenCode 2 baked into the mixin layer at image build, the permissive
-opencode config written as a lifecycle file, sandbox MCP gateway
-registration at startup, and the locale env the template images ship
-none of.
+OpenCode 2 baked into the mixin layer at image build (free models
+disabled by default), the permissive opencode config written as a
+lifecycle file, sandbox MCP gateway registration at startup, and the
+locale env the template images ship none of.
 
 ## Build / use
 
@@ -30,9 +30,17 @@ ships the permissive base config and the locale env).
 | Arg | Default | Description |
 | --- | ------- | ----------- |
 | `opencodeVersion` | *(empty = latest)* | OpenCode version, with or without the leading `v` |
+| `freeModels` | `false` | Set to `true` to enable OpenCode's free models |
 
 Args resolve when the image builds (empty = latest upstream release);
-pass them with an `args:` entry on the mixin's `kits:` line.
+pass them with an `args:` entry on the mixin's `kits:` line:
+
+```yaml
+kits:
+  - git+https://github.com/nikcio/docker-sandboxing.git#dir=mixins-v3/opencode&ref=<tag>
+    args:
+      freeModels: "true"
+```
 
 ## How it works
 
@@ -47,6 +55,10 @@ pass them with an `args:` entry on the mixin's `kits:` line.
   the sandbox is the isolation boundary) is written at startup as a
   `lifecycle@1` `files:` entry with `overwrite: false` — the agent's own
   config, or a local override, is never clobbered on a recreate.
+- **Free models.** OpenCode's free models are hidden by default via the
+  image environment (`OPENCODE_DISABLE_FREE_MODELS=1`). Set the
+  `freeModels` arg to `true` to leave them enabled. See
+  [OpenCode's model docs](https://opencode.ai/docs/models/#free-models).
 - **Locale env.** The image sets `LANG`/`LC_ALL` to `C.UTF-8`. The
   template images ship no locale env, and without it man-db's profile
   script prints `manpath: can't set the locale` on every shell start.

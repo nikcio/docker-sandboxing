@@ -10,6 +10,11 @@ args:
     pattern: '^$|^v?[0-9]+(\.[0-9]+)*$'
     description: OpenCode version (empty installs the latest).
     buildArg: OPENCODE_VERSION_ARG
+  freeModels:
+    default: "false"
+    pattern: '^(true|false)$'
+    description: Enable OpenCode free models (disabled by default).
+    buildArg: OPENCODE_FREE_MODELS_ARG
 
 # The install resolves "latest" at build when opencodeVersion is empty, so
 # provide the tool unversioned and let the descriptor version answer
@@ -17,7 +22,7 @@ args:
 provides:
   - opencode
 
-version: "1.1.0"
+version: "1.2.0"
 
 dockerfile: opencode.dockerfile
 
