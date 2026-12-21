@@ -1,5 +1,12 @@
 # Changelog
 
+## [5.3.0](https://github.com/nikcio/docker-sandboxing/compare/v5.2.0...v5.3.0) (2026-12-21)
+
+
+### Features
+
+* **mixins:** add freeModels option to opencode mixin ([#235](https://github.com/nikcio/docker-sandboxing/issues/235)) ([3a95e54](https://github.com/nikcio/docker-sandboxing/commit/3a95e548216b2641cde6e9e638891cc20849e3a2))
+
 ## [5.2.0](https://github.com/nikcio/docker-sandboxing/compare/v5.1.0...v5.2.0) (2026-12-17)
 
 
