@@ -57,7 +57,10 @@ kits:
   config, or a local override, is never clobbered on a recreate.
 - **Free models.** OpenCode's free models are hidden by default via the
   image environment (`OPENCODE_DISABLE_FREE_MODELS=1`). Set the
-  `freeModels` arg to `true` to leave them enabled. See
+  `freeModels` arg to `true` to leave them enabled; the startup hook then
+  also adds the `opencode` provider to `enabled_providers`, so composing
+  explicit provider mixins (which restrict that list) does not hide the
+  free models. See
   [OpenCode's model docs](https://opencode.ai/docs/models/#free-models).
 - **Locale env.** The image sets `LANG`/`LC_ALL` to `C.UTF-8`. The
   template images ship no locale env, and without it man-db's profile
