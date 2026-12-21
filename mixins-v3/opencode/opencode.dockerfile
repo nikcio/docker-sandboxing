@@ -25,6 +25,11 @@ FROM scratch
 COPY --from=build /opt/opencode-home /opt/opencode-home
 COPY --from=build /usr/local/bin/opencode /usr/local/bin/opencode
 
+# OpenCode's env var is a disable flag (1/true hides free models), while the
+# mixin exposes an opt-in freeModels arg; map false -> 1 and true -> 0.
+ARG OPENCODE_FREE_MODELS_ARG=false
+ARG OPENCODE_DISABLE_FREE_MODELS_ARG=${OPENCODE_FREE_MODELS_ARG/false/1}
+
 # Keep the locale settings the v2 mixin exported: C.UTF-8 is always
 # present on glibc (no locale-gen needed); without it man-db's profile
 # script prints "manpath: can't set the locale" on every shell start (the
@@ -34,4 +39,5 @@ COPY --from=build /usr/local/bin/opencode /usr/local/bin/opencode
 # log/state/cache there fails with EACCES — the XDG defaults under the
 # agent home are the v2 behavior.
 ENV LANG=C.UTF-8 \
-    LC_ALL=C.UTF-8
+    LC_ALL=C.UTF-8 \
+    OPENCODE_DISABLE_FREE_MODELS=${OPENCODE_DISABLE_FREE_MODELS_ARG/true/0}

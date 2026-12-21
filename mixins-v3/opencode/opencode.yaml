@@ -10,6 +10,11 @@ args:
     pattern: '^$|^v?[0-9]+(\.[0-9]+)*$'
     description: OpenCode version (empty installs the latest).
     buildArg: OPENCODE_VERSION_ARG
+  freeModels:
+    default: "false"
+    pattern: '^(true|false)$'
+    description: Enable OpenCode free models (disabled by default).
+    buildArg: OPENCODE_FREE_MODELS_ARG
 
 # The install resolves "latest" at build when opencodeVersion is empty, so
 # provide the tool unversioned and let the descriptor version answer
@@ -17,7 +22,7 @@ args:
 provides:
   - opencode
 
-version: "1.1.0"
+version: "1.2.0"
 
 dockerfile: opencode.dockerfile
 
@@ -25,6 +30,40 @@ capabilities:
   - type: com.docker.sandbox/lifecycle@1
     config:
       startup:
+        - command: |
+            # Explicit provider mixins write enabled_providers, which makes
+            # OpenCode show only the listed providers and hides the built-in
+            # free-model provider. Add `opencode` alongside them when free
+            # models are enabled so those providers compose with them.
+            case "${OPENCODE_DISABLE_FREE_MODELS:-1}" in
+              0|false|FALSE) ;;
+              *) exit 0 ;;
+            esac
+            command -v jq > /dev/null || { echo "ERROR [free-models]: jq is not installed" >&2; exit 1; }
+            dir="$HOME/.config/opencode"
+            file="$dir/opencode.json"
+            if [ ! -f "$file" ] && [ -f "$dir/opencode.jsonc" ]; then file="$dir/opencode.jsonc"; fi
+            mkdir -p "$dir"
+            [ -f "$file" ] || echo '{"$schema":"https://opencode.ai/config.json"}' > "$file"
+            tmp="$(mktemp "$dir/.free-models.XXXXXX")"
+            trap 'rm -f "$tmp"' EXIT
+            if jq -e --arg p opencode '
+              if type == "object" then
+                .enabled_providers = (((.enabled_providers // []) + [$p]) | unique)
+              else
+                error("expected object")
+              end
+            ' "$file" > "$tmp" 2> /dev/null; then
+              if ! cmp -s "$file" "$tmp"; then
+                chmod --reference="$file" "$tmp" 2> /dev/null || chmod 0644 "$tmp"
+                mv -f "$tmp" "$file"
+              fi
+            else
+              echo "WARNING [free-models]: could not update $file: leaving it untouched" >&2
+            fi
+          user: "agent"
+          env: [OPENCODE_DISABLE_FREE_MODELS]
+          description: Enable the opencode provider for free models when freeModels is true
         - command: |
             # Wire the sandbox MCP gateway when the runtime provides one (no-op
             # when MCP is disabled). Matches the built-in kits' mcp-gateway
