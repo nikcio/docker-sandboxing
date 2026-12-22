@@ -53,6 +53,6 @@ capabilities:
     config:
       runtime:
         allow:
-          - github.com
-          - "*.github.com"
-          - "*.githubusercontent.com"
+          - github.com:443
+          - "*.github.com:443"
+          - "*.githubusercontent.com:443"

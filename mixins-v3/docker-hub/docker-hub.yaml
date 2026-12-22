@@ -10,8 +10,8 @@ capabilities:
     config:
       runtime:
         allow:
-          - docker.io
-          - "*.docker.io"
-          - "*.docker.com"
-          - production.cloudflare.docker.com
-          - production.cloudfront.docker.com
+          - docker.io:443
+          - "*.docker.io:443"
+          - "*.docker.com:443"
+          - production.cloudflare.docker.com:443
+          - production.cloudfront.docker.com:443
