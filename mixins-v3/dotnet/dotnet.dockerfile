@@ -1,9 +1,9 @@
 # syntax=docker/dockerfile:1
 
 # The official .NET SDK image is multi-arch: BuildKit resolves the variant
-# matching every target platform. `10.0` is the current LTS channel;
-# `latest` tracks the newest release, a pin (`10.0.101`) that exact SDK.
-ARG DOTNET_VERSION_ARG=10.0
+# matching every target platform. `latest` tracks the newest release; a
+# channel (`10.0`) or pin (`10.0.101`) selects that SDK instead.
+ARG DOTNET_VERSION_ARG=latest
 FROM mcr.microsoft.com/dotnet/sdk:${DOTNET_VERSION_ARG} AS build
 
 RUN set -e; \
