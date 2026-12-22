@@ -52,7 +52,7 @@ Leave the argument out to use the mixin's default (most mixins require a non-emp
 | `node` | Node.js toolchain (official multi-arch Node image + pnpm, baked into the mixin image at build) + npm ecosystem egress: npm registry (pnpm/npm/npx), pnpm.io docs; pnpm installs gated to versions published ≥24h ago |
 | `openapi-ts` | openapi-ts.dev docs egress for the openapi-typescript + openapi-fetch packages |
 | `dotnet` | .NET/NuGet egress + telemetry opt-out; the .NET SDK (official multi-arch SDK image) baked into the mixin image at build |
-| `nikcio-openapi-codegen` | Installs the openapi-code-generator .NET global tool (`Nikcio.OpenApiCodeGen`, the `openapi-codegen` CLI) + openapi.nikcio.com docs egress; needs `dotnet`; ensures the SDK first |
+| `nikcio-openapi-codegen` | Installs the openapi-code-generator .NET tool (`Nikcio.OpenApiCodeGen`, the `openapi-codegen` CLI) + openapi.nikcio.com docs egress; requires `dotnet` |
 | `python` | PyPI index + package files egress (uv/pip) + python.org docs; Python, pip, and uv ship with the base image, so this mixin installs nothing |
 | `go` | Go toolchain (official toolchain, baked into the mixin image at build) + egress: module proxy + checksum DB (`go get`/`go install`, GOTOOLCHAIN toolchain downloads), dl.google.com (go.dev/dl artifacts), go.dev/golang.org docs |
 | `rust` | Rust toolchain (rustup-managed, baked into the mixin image at build) + egress: crates.io index/API + package CDN (cargo), static.rust-lang.org (rustup), rust-lang.org + docs.rs docs |
