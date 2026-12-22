@@ -29,7 +29,6 @@ COPY --from=build /opt/rustup /opt/rustup
 COPY --from=build /opt/cargo /opt/cargo
 COPY --from=build /out/rust-bin/ /usr/local/bin/
 
-COPY <<'EOF' /etc/profile.d/sbx-v3-rust.sh
-export RUSTUP_HOME=/opt/rustup
-export CARGO_HOME=/opt/cargo
-EOF
+ENV RUSTUP_HOME=/opt/rustup \
+    CARGO_HOME=/opt/cargo \
+    PATH=/opt/cargo/bin

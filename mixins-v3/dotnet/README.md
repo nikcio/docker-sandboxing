@@ -38,12 +38,15 @@ docker buildx build -f mixins-v3/dotnet/dotnet.yaml -t my/dotnet-mixin:dev mixin
   `/usr/local/bin` and `/opt/dotnet/tools` added to `PATH` so global
   tools resolve. The version resolves the pinned tag (default `10.0`) at
   build, so the image is a snapshot: rebuild to update it.
-- Image environment opts out of telemetry (`DOTNET_CLI_TELEMETRY_OPTOUT`,
-  `DOTNET_NOLOGO`), skips the first-run ASP.NET developer-certificate
-  generation (`DOTNET_GENERATE_ASPNET_CERTIFICATE=false`), and stops NuGet
-  extracting XML doc files during restore (`NUGET_XMLDOC_MODE=skip`). A
-  `/etc/profile.d/` script additionally exports `DOTNET_ROOT` for login
-  shells.
+- Image environment sets `DOTNET_ROOT=/opt/dotnet`, appends
+  `/opt/dotnet/tools` and `/home/agent/.dotnet/tools` to `PATH` (with a
+  `/etc/profile.d/` fallback for custom `$HOME`), opts out of telemetry
+  (`DOTNET_CLI_TELEMETRY_OPTOUT`, `DOTNET_NOLOGO`), skips the first-run
+  ASP.NET developer-certificate generation
+  (`DOTNET_GENERATE_ASPNET_CERTIFICATE=false`), and stops NuGet
+  extracting XML doc files during restore (`NUGET_XMLDOC_MODE=skip`), so
+  both login and non-login shells get the same environment and
+  `dotnet tool install -g` binaries resolve on `PATH`.
 
 ## Runtime egress
 
