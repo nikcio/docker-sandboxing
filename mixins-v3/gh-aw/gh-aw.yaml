@@ -59,7 +59,7 @@ capabilities:
               fi
             fi
           user: "agent"
-          env: [GH_TOKEN]
+          env: [GH_TOKEN, GITHUB_TOKEN]
           description: >
             Install the gh-aw GitHub Agentic Workflows extension and
             agentic-workflows skill with gh when they are not already

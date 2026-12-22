@@ -44,7 +44,7 @@ capabilities:
               fi
             fi
           user: "agent"
-          env: [GH_TOKEN]
+          env: [GH_TOKEN, GITHUB_TOKEN]
           description: >
             Install the gh-skyline 3D contribution skyline extension with gh
             when it is not already installed
