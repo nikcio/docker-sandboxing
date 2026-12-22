@@ -12,3 +12,5 @@ capabilities:
         allow:
           - ghcr.io:443
           - "*.ghcr.io:443"
+          # Layer blob downloads redirect to pkg-containers.githubusercontent.com.
+          - pkg-containers.githubusercontent.com:443
