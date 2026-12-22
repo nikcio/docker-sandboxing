@@ -24,7 +24,7 @@ docker buildx build -f mixins-v3/dotnet/dotnet.yaml -t my/dotnet-mixin:dev mixin
 
 | Arg | Default | Description |
 | --- | ------- | ----------- |
-| `dotnetVersion` | `10.0` | .NET SDK version — an official `sdk` image tag (`10.0` = current LTS channel, `latest`, or a full SDK version) |
+| `dotnetVersion` | `latest` | .NET SDK version — an official `sdk` image tag (`latest`, a channel like `10.0`, or a full SDK version) |
 
 ## How it works
 
@@ -36,7 +36,7 @@ docker buildx build -f mixins-v3/dotnet/dotnet.yaml -t my/dotnet-mixin:dev mixin
   mixin's layers are an overlay on an unknown base, and a distro-SDK base
   may already own the canonical path), with `dotnet` symlinked onto
   `/usr/local/bin` and `/opt/dotnet/tools` added to `PATH` so global
-  tools resolve. The version resolves the pinned tag (default `10.0`) at
+  tools resolve. The version resolves the pinned tag (default `latest`) at
   build, so the image is a snapshot: rebuild to update it.
 - Image environment opts out of telemetry (`DOTNET_CLI_TELEMETRY_OPTOUT`,
   `DOTNET_NOLOGO`), skips the first-run ASP.NET developer-certificate
