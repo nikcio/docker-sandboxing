@@ -23,9 +23,13 @@ RUN set -e; \
 FROM scratch
 COPY --from=build /out/ /
 
-# `go install` results on PATH. GOBIN is left at Go's default, $HOME/go/bin
-# (the v2 mixin added the same entry); nothing is claimed in the agent home,
-# Go writes there at the user's request.
+# `go install` results on PATH for both non-login shells (ENV PATH merges
+# into the composed image) and login shells with a custom $HOME.
+ENV PATH=/home/agent/go/bin
+
 COPY <<'EOF' /etc/profile.d/sbx-v3-go.sh
-export PATH=$PATH:"${HOME}/go/bin"
+case ":$PATH:" in
+  *:"${HOME}/go/bin":*) ;;
+  *) export PATH="$PATH:${HOME}/go/bin" ;;
+esac
 EOF
