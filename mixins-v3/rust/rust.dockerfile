@@ -25,8 +25,10 @@ RUN set -e; \
 
 FROM scratch
 
-COPY --from=build /opt/rustup /opt/rustup
-COPY --from=build /opt/cargo /opt/cargo
+# Owned by the agent user: cargo caches/installed tools live in CARGO_HOME
+# and rustup updates land in RUSTUP_HOME.
+COPY --from=build --chown=1000:1000 /opt/rustup /opt/rustup
+COPY --from=build --chown=1000:1000 /opt/cargo /opt/cargo
 COPY --from=build /out/rust-bin/ /usr/local/bin/
 
 COPY <<'EOF' /etc/profile.d/sbx-v3-rust.sh

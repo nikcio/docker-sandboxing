@@ -39,6 +39,9 @@ docker buildx build -f mixins-v3/rust/rust.yaml -t my/rust-mixin:dev mixins-v3/r
   `/usr/local/bin`, and a `/etc/profile.d/` script exports `RUSTUP_HOME`/
   `CARGO_HOME`, so `rustup update` and `rustup toolchain install` in login
   shells land in the same tree.
+- Both `/opt/rustup` and `/opt/cargo` are owned by the agent user
+  (`1000:1000`), so `cargo build`, `cargo install`, and `rustup update`
+  can write their caches, toolchains, and installed binaries there.
 - The toolchain resolves at build, so the image is a snapshot: rebuild
   (or pin via the build args) to update it.
 
