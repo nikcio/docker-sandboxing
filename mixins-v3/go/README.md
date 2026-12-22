@@ -36,10 +36,11 @@ docker buildx build -f mixins-v3/go/go.yaml -t my/go-mixin:dev mixins-v3/go/
   unknown base, and a base image may already own the canonical path), with
   `go`/`gofmt` symlinked onto `/usr/local/bin` (the links must stay
   symlinks: the go binary locates its toolchain through its own
-  executable path). A `/etc/profile.d/` script adds `${HOME}/go/bin` to
-  `PATH` so `go install`ed binaries resolve in login shells; nothing in
-  the mixin claims the agent home — Go writes there at the user's
-  request.
+  executable path). Image `ENV` appends `/home/agent/go/bin` to `PATH`
+  (and a `/etc/profile.d/` script adds `${HOME}/go/bin` for custom homes)
+  so `go install`ed binaries resolve in both login and non-login shells;
+  nothing in the mixin claims the agent home — Go writes there at the
+  user's request.
 - The version resolves the pinned tag (default `1`) at build, so the
   image is a snapshot: rebuild (or pin via the build arg) to update it.
 - With `GOTOOLCHAIN=auto`, `go` downloads newer toolchains as modules from
