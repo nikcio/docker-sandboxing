@@ -1,21 +1,23 @@
 # playwright (v3)
 
-Playwright + the Chromium headless shell, on the official Node image,
-baked into the mixin layer at image build.
+Playwright + the Chromium headless shell, baked into the mixin layer at
+image build. Requires the `node` mixin.
 
 ## Build / use
 
-Add the mixin to the `kits:` list in your project's `sbxenv.yaml` (pin
-`&ref=<tag>` to a release, as the [examples](../../examples) do):
+Add both `node` and `playwright` to the `kits:` list in your project's
+`sbxenv.yaml` (pin `&ref=<tag>` to a release, as the
+[examples](../../examples) do):
 
 ```yaml
 kits:
+  - git+https://github.com/nikcio/docker-sandboxing.git#dir=mixins-v3/node         # Node.js / PNPM
   - git+https://github.com/nikcio/docker-sandboxing.git#dir=mixins-v3/playwright   # Playwright + Chromium headless shell
 ```
 
-For local development, point `--kit` at the directory instead —
-`sbx run <agent> . --kit ./mixins-v3/playwright` — or build the image
-yourself:
+For local development, point `--kit` at both directories —
+`sbx run <agent> . --kit ./mixins-v3/node --kit ./mixins-v3/playwright` —
+or build the image yourself:
 
 ```bash
 docker buildx build -f mixins-v3/playwright/playwright.yaml -t my/playwright-mixin:dev mixins-v3/playwright/
@@ -26,31 +28,31 @@ docker buildx build -f mixins-v3/playwright/playwright.yaml -t my/playwright-mix
 | Arg | Default | Description |
 | --- | ------- | ----------- |
 | `playwrightVersion` | `latest` | Playwright version |
-| `nodeVersion` | `lts` | Node.js version — an official Node image tag (`lts`, `current`, a major like `22`, or a full version) |
 
 ## How it works
 
-- Node comes from the official multi-arch `node:<version>-bookworm-slim`
-  image (same base as the `node` mixin): BuildKit resolves the
-  amd64/arm64/... variant per platform, and the whole `/usr/local` tree
-  (node, npm, npx, corepack) plus `libatomic.so.1` ships in the layer.
-  No nvm, no create-time install. When composing `playwright` alongside
-  the `node` mixin, set the same `nodeVersion` on both so the later
-  layer does not overwrite the pinned Node version under `/usr/local`.
-- Playwright is installed globally via npm (pinned with
-  `playwrightVersion` if set), then `npx playwright install --with-deps
-  chromium-headless-shell` bakes the Chromium headless shell — the
-  smallest browser download — with its system libraries into
+- Declares `requires: [node]`: Node.js (`node`, `npm`, `npx`, `pnpm`)
+  comes from the `node` mixin instead of being duplicated in this layer.
+- Playwright is installed under `/opt/playwright` with
+  `/usr/local/bin/playwright` symlinked to it, so it does not collide
+  with the `node` mixin's `/usr/local/lib/node_modules` tree.
+- `playwright install --with-deps chromium-headless-shell` bakes the
+  Chromium headless shell — the smallest browser download — into
   `/opt/ms-playwright`. `PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright`
-  ships as image environment, so Playwright resolves the baked browsers.
-  The headless shell's shared-library closure (minus the glibc family,
+  ships as image environment, so Playwright resolves the baked browser.
+- The browser's shared-library closure (minus the glibc/libstdc++ family,
   which the base owns) and the fonts/fontconfig config the build
-  installed also ship in the layer, on the loader path via a
-  `/etc/profile.d/` script. Additional browsers can be installed at
-  runtime with `npx playwright install` using the egress below.
+  installed ship in the layer. `RUNPATH` is patched onto the browser
+  files to point at the private library tree, so Chromium runs in both
+  login and non-login shells without setting `LD_LIBRARY_PATH` globally.
+- The browser tree is owned by the agent user, so additional browsers can
+  be installed at runtime with `npx playwright install` using the egress
+  below. Runtime downloads are not patched, so on bases that lack
+  Chromium's system libraries launch them with
+  `LD_LIBRARY_PATH=/opt/ms-playwright-deps/lib`.
 - The sandbox has no display server, so everything runs headless.
-- The versions resolve the pinned tags at build, so the image is a
-  snapshot: rebuild (or pin via the build args) to update it.
+- The version resolves the pinned tag at build, so the image is a
+  snapshot: rebuild (or pin via `playwrightVersion`) to update it.
 
 ## Runtime egress
 

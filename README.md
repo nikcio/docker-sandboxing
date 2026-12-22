@@ -94,7 +94,7 @@ Full walkthrough (prerequisites, first run, daily use): [docs/getting-started.md
 | `go` | Go module proxy + checksum DB egress (`go get`/`go install`, GOTOOLCHAIN downloads) | none |
 | `rust` | crates.io + rustup egress for cargo | none |
 | `docker-hub` / `gcr` / `ghcr` / `mcr` | registry egress for the in-sandbox Docker engine, per registry | none |
-| `playwright` | Playwright + the Chromium headless shell | none |
+| `playwright` | Playwright + the Chromium headless shell | needs `node` |
 | `sbx` | the `sbx` CLI inside the sandbox (kit authoring) | none |
 | `zsh` | zsh + Oh My Zsh for the agent user (login shell set to zsh) | none |
 | `herdr` | the [Herdr](https://herdr.dev) CLI, an agent runtime; agents keep working when detached, resume from any machine | none |
