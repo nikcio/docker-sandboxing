@@ -24,10 +24,12 @@ version: "1.1.0"
 capabilities:
   # The identity lock must run as root (it writes /etc/gitconfig and
   # replaces /usr/local/bin/git), so unlike the other lifecycle hooks in
-  # this repo this one is not the agent user. GH_TOKEN is declared because
-  # hook env is deny-by-default: gh only sees the sentinel token, but it
-  # needs the variable set to make the `gh api user` request the proxy
-  # then re-authorizes with the real credential.
+  # this repo this one is not the agent user. Both GH_TOKEN and GITHUB_TOKEN
+  # are declared because hook env is deny-by-default and workloads expose the
+  # proxy-managed sentinel under different names (e.g. opencode uses
+  # GITHUB_TOKEN, copilot/github-auth use GH_TOKEN). gh only sees the sentinel
+  # token, but needs it set to make the `gh api user` request the proxy then
+  # re-authorizes with the real credential.
   - type: com.docker.sandbox/lifecycle@1
     config:
       # The base image ships gh, but its version can lag the current release.
@@ -190,7 +192,7 @@ capabilities:
               chmod 644 "$agent_home/.gitconfig" 2>/dev/null || true
               chattr +i "$agent_home/.gitconfig" 2>/dev/null || true
           user: "root"
-          env: [GH_TOKEN]
+          env: [GH_TOKEN, GITHUB_TOKEN]
           description: >
             Lock the git committer identity to the owner of the github
             credential: resolve name/email via gh, write them into the

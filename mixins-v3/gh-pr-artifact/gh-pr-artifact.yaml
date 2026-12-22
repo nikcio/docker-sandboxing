@@ -57,7 +57,7 @@ capabilities:
               fi
             fi
           user: "agent"
-          env: [GH_TOKEN]
+          env: [GH_TOKEN, GITHUB_TOKEN]
           description: >
             Install the gh-pr-artifact PR artifacts extension and agent skill
             with gh when they are not already installed
