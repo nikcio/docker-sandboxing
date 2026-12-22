@@ -78,6 +78,7 @@ Full walkthrough (prerequisites, first run, daily use): [docs/getting-started.md
 | `opencode-anthropic-api` | Anthropic Claude provider (proxy-managed `anthropic` key, config, hosts) | none |
 | `opencode-google-gemini-api` | Google Gemini provider (proxy-managed `google` key, config, hosts) | none |
 | `opencode-openrouter` | OpenRouter provider (proxy-managed `openrouter` key, config, hosts) | none |
+| `github-auth` | proxy-managed runtime `github` credential (`GH_TOKEN` sentinel) + inject-host egress | only on workloads without a built-in `github` credential (`shell`, `claude`, `codex`, etc.); omit on `opencode`/`copilot`/`docker-agent` |
 | `github-cli` | git identity lock + GitHub egress + updates `gh` to the newest release at install (`gh` ships with the base image); auth rides the built-in agent's proxy-managed `github` credential | none |
 | `gh-aw` | installs the `gh-aw` CLI extension and `agentic-workflows` agent skill at startup for GitHub Agentic Workflows + GitHub egress (`gh` ships with the base image) | none |
 | `gh-pr-artifact` | installs the `gh-pr-artifact` CLI extension and agent skill for pull request artifacts at startup + GitHub egress (`gh` ships with the base image) | none |
