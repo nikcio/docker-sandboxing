@@ -83,7 +83,7 @@ Full walkthrough (prerequisites, first run, daily use): [docs/getting-started.md
 | `gh-pr-artifact` | installs the `gh-pr-artifact` CLI extension and agent skill for pull request artifacts at startup + GitHub egress (`gh` ships with the base image) | none |
 | `gh-skyline` | installs the `gh-skyline` CLI extension at startup for 3D-printable contribution skylines + GitHub egress (`gh` ships with the base image) | none |
 | `gh-stack` | installs the `gh-stack` CLI extension and agent skill at startup for stacked pull requests + GitHub egress (`gh` ships with the base image) | none |
-| `repo-clone` | clones extra GitHub repos (from the `repositories` kit argument) into the workspace at creation, via the built-in `github` credential; inaccessible repos are skipped | needs `github-cli` |
+| `repo-clone` | clones extra GitHub repos (from the `repositories` kit argument) into the workspace at creation, via its install-phase proxy-managed `github` credential; inaccessible repos are skipped | none (compose `github-cli` for runtime GitHub access) |
 | `uniform` | Uniform DXP egress: docs, dashboard + Management API, Edge Delivery API (incl. EU + image CDN), proxy-managed `x-api-key` | none |
 | `omnium` | Omnium OMS/e-commerce API egress (proxy-managed bearer token) | none |
 | `node` | nodejs.org + npm registry egress | none |

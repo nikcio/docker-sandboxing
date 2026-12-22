@@ -1,13 +1,13 @@
 # repo-clone (v3)
 
 Clones extra GitHub repositories into the sandbox workspace at sandbox
-creation, authenticated through the same proxy-managed GitHub token the
-`github-cli` mixin uses.
+creation, authenticated through the proxy-managed `github` service during
+the install phase.
 
 Declaration-only: no image content, nothing to build. The clone is a
 `com.docker.sandbox/lifecycle@1` install hook; the hook declares
-`env: [WORKSPACE_DIR]` explicitly — hook environments are
-deny-by-default.
+`env: [WORKSPACE_DIR, REPO_CLONE_REPOSITORIES]` explicitly — hook
+environments are deny-by-default.
 
 ## Build / use
 
@@ -35,11 +35,12 @@ For local development, point `--kit` at the directory instead:
 sbx run <agent> . --kit ./mixins-v3/repo-clone
 ```
 
-The `github-cli` mixin is required in the same sandbox (for the
-`github.com` egress): the clone authenticates via the proxy-managed
-`github` credential the built-in agent kit declares. Public repositories
-also clone fine as long as `github.com` egress is allowed (the
-`github-cli` mixin allows it).
+For public repositories, this mixin grants its own `github.com:443`
+install-phase egress and clones without a token. For private
+repositories, it declares an optional install-phase `github` credential
+(`GH_TOKEN` sentinel), so the proxy injects the stored token during the
+clone without conflicting with runtime `github` credentials. Compose
+`github-cli` as well for runtime GitHub access and the git identity lock.
 
 ## Kit args
 
@@ -47,9 +48,9 @@ also clone fine as long as `github.com` egress is allowed (the
 | --- | ------- | ----------- |
 | `repositories` | *(empty)* | Repos to clone, one `owner/repo` per line (whitespace separated works too) |
 
-The value is interpolated into a single-quoted shell string, so a `'` in
-a repository name would break the quoting. Stick to `owner/repo` names
-(they cannot contain quotes anyway).
+Validated against an `owner/repo` pattern and passed to the install hook
+through `REPO_CLONE_REPOSITORIES` (entries resolving to `.` or `..` are
+rejected).
 
 ## How it works
 
@@ -57,8 +58,8 @@ a repository name would break the quoting. Stick to `owner/repo` names
   each `owner/repo` entry shallow (`--depth 1`) into
   `$WORKSPACE_DIR/<repo-name>`.
 - **Auth.** Git-over-HTTPS hits `github.com`, where the proxy injects
-  the real token from the `github` secret. The token itself never enters
-  the sandbox (see
+  the real token from the `github` secret using the mixin's install-phase
+  credential. The token itself never enters the sandbox (see
   [docs/github-pat.md](../../docs/github-pat.md)). Private repositories
   the token can read clone normally; use a fine-grained PAT scoped to
   exactly the repositories you want cloned.
@@ -74,7 +75,9 @@ a repository name would break the quoting. Stick to `owner/repo` names
   recreate (see "Changing mixins" in
   [docs/mixins.md](../../docs/mixins.md)).
 
-## Runtime egress
+## Egress
 
-None of its own: `github.com` comes from the `github-cli` mixin
-(required in the same sandbox).
+- **Install phase:** `github.com:443` (shallow clone during sandbox
+  creation).
+- **Runtime phase:** none of its own (compose `github-cli` for runtime
+  GitHub access).

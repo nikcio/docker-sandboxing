@@ -1,11 +1,12 @@
 # syntax=docker/sandbox-kit:3
 # Clones extra GitHub repositories into the sandbox workspace at creation.
 #
-# Compose with the github-cli mixin: the clone authenticates through the
-# proxy-managed github credential the built-in agent kit declares (the
-# real token is injected by the proxy into requests to github.com; the
-# in-container GH_TOKEN is only a sentinel), so private repositories the
-# token can read clone fine and the token itself never enters the sandbox.
+# The clone authenticates through a proxy-managed github credential this
+# mixin declares for the install phase (the real token is injected by the
+# proxy into requests to github.com; the in-container GH_TOKEN is only a
+# sentinel), so private repositories the token can read clone fine and the
+# token itself never enters the sandbox. Compose github-cli as well for
+# runtime GitHub access and the git identity lock.
 #
 # The repository list comes from the `repositories` kit argument: one
 # `owner/repo` per line (whitespace-separated also works). In an
@@ -19,17 +20,14 @@
 #       args:
 #         repositories: ${{ env.args.repos }}
 #
-# The value is interpolated into a single-quoted shell string, so a `'` in
-# a repository name would break the quoting. Stick to owner/repo names
-# (they cannot contain quotes anyway).
-#
 # Repositories the token cannot access (or that do not exist) are skipped
 # with a warning, so one bad entry never fails the sandbox. Existing
 # directories are left untouched (idempotent re-creates).
 #
 # This mixin is declaration-only: the clone is a lifecycle install hook,
-# no image content. The install hook's env list names WORKSPACE_DIR
-# explicitly because hook environments are deny-by-default in v3.
+# no image content. The install hook's env list names WORKSPACE_DIR and
+# REPO_CLONE_REPOSITORIES explicitly because hook environments are
+# deny-by-default in v3.
 schemaVersion: "3"
 kind: mixin
 displayName: Repository clone
@@ -38,10 +36,25 @@ description: Adds GitHub repository cloning into the workspace at creation.
 args:
   repositories:
     default: ""
+    pattern: '^\s*([A-Za-z0-9._-]+/[A-Za-z0-9._-]+(\s+[A-Za-z0-9._-]+/[A-Za-z0-9._-]+)*)?\s*$'
     description: GitHub repositories to clone, one owner/repo per line (empty = none).
+    env: REPO_CLONE_REPOSITORIES
 version: "1.0.0"
 
 capabilities:
+  - type: com.docker.sandbox/credential@1
+    optional: true
+    description: >
+      GitHub personal access token used to clone private repositories
+      during sandbox creation.
+    config:
+      service: github
+      phase: install
+      apiKey:
+        name: GH_TOKEN
+        proxyManaged: true
+        inject:
+          - {domain: github.com, scheme: basic, username: x-access-token}
   - type: com.docker.sandbox/lifecycle@1
     config:
       install:
@@ -49,7 +62,7 @@ capabilities:
         # script lines with spaces and breaks the syntax.
         - command: |
             set -e
-            repos="$(printf '%s' '${{ kit.args.repositories }}' | tr '\n' ' ')"
+            repos="$(printf '%s' "${REPO_CLONE_REPOSITORIES:-}" | tr '\n' ' ')"
             [ -z "$(printf '%s' "$repos" | tr -d '[:space:]')" ] && exit 0
             target="${WORKSPACE_DIR:-/home/agent/workspace}"
             mkdir -p "$target"
@@ -67,6 +80,9 @@ capabilities:
                 */*) name="${repo#*/}"; name="${name%.git}" ;;
                 *) echo "repo-clone: skipping '$repo' (expected owner/repo)" >&2; continue ;;
               esac
+              case "$name" in
+                ""|.|..) echo "repo-clone: skipping '$repo' (invalid repository name)" >&2; continue ;;
+              esac
               if [ -e "$target/$name" ] || [ -L "$target/$name" ]; then
                 echo "repo-clone: $target/$name already exists; skipping clone of $repo" >&2
                 continue
@@ -80,7 +96,13 @@ capabilities:
               fi
             done
           user: "agent"
-          env: [WORKSPACE_DIR]
+          env: [WORKSPACE_DIR, REPO_CLONE_REPOSITORIES]
           description: >
             Clone the repositories listed in the `repositories` kit argument
             into the workspace (skips ones the github token cannot access)
+
+  - type: com.docker.sandbox/network-policy@1
+    config:
+      install:
+        allow:
+          - github.com:443
