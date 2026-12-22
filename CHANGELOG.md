@@ -1,5 +1,23 @@
 # Changelog
 
+## [5.4.0](https://github.com/nikcio/docker-sandboxing/compare/v5.3.0...v5.4.0) (2026-12-22)
+
+
+### Features
+
+* **mixins:** add github-auth mixin for workloads without a github credential ([#243](https://github.com/nikcio/docker-sandboxing/issues/243)) ([ba81a6a](https://github.com/nikcio/docker-sandboxing/commit/ba81a6a26947877b0ac69bbaebed2d4b2207b108))
+
+
+### Bug Fixes
+
+* **mixins:** allow blob CDN redirect hosts in ghcr and gcr ([#240](https://github.com/nikcio/docker-sandboxing/issues/240)) ([34a8fa5](https://github.com/nikcio/docker-sandboxing/commit/34a8fa5f1545097cffada36267a2059af56a027d))
+* **mixins:** default dotnetVersion to latest ([#245](https://github.com/nikcio/docker-sandboxing/issues/245)) ([1ea511f](https://github.com/nikcio/docker-sandboxing/commit/1ea511f277ab93f47b8a4153026af78a3ce1851d))
+* **mixins:** make /opt/rustup and /opt/cargo owned by agent user ([#246](https://github.com/nikcio/docker-sandboxing/issues/246)) ([d620af9](https://github.com/nikcio/docker-sandboxing/commit/d620af9669c5150c6578c1340cebd29e04cac6b1))
+* **mixins:** pass GITHUB_TOKEN alongside GH_TOKEN to GitHub hooks ([#242](https://github.com/nikcio/docker-sandboxing/issues/242)) ([3c07b29](https://github.com/nikcio/docker-sandboxing/commit/3c07b29347164a703e1615a4c066dbd9f509c809))
+* **mixins:** pass WORKSPACE_DIR to env-guard startup hook ([#238](https://github.com/nikcio/docker-sandboxing/issues/238)) ([d7c6712](https://github.com/nikcio/docker-sandboxing/commit/d7c6712d9703d6836d38716831c1498f1b5b9daa))
+* **mixins:** pass XDG_STATE_HOME to opencode-zeldoc model.json hook ([#239](https://github.com/nikcio/docker-sandboxing/issues/239)) ([9494578](https://github.com/nikcio/docker-sandboxing/commit/94945781649a401a234827258a454ceb355df2e1))
+* **mixins:** pin :443 on unpinned network allow-list hosts ([#241](https://github.com/nikcio/docker-sandboxing/issues/241)) ([da2dd1c](https://github.com/nikcio/docker-sandboxing/commit/da2dd1c6e674752c972332901e26d036a0ea471b))
+
 ## [5.3.0](https://github.com/nikcio/docker-sandboxing/compare/v5.2.0...v5.3.0) (2026-12-21)
 
 
