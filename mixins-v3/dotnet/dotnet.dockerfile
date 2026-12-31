@@ -27,20 +27,18 @@ RUN set -e; \
 FROM scratch
 COPY --from=build /out/ /
 
-COPY <<'EOF' /etc/profile.d/sbx-v3-dotnet.sh
-export DOTNET_ROOT=/opt/dotnet
-export PATH=$PATH:/opt/dotnet/tools
-export DOTNET_CLI_TELEMETRY_OPTOUT=1
-export DOTNET_NOLOGO=1
-# The v2 mixin exported both on every install path; both affect runtime:
-# the first-run ASP.NET developer-certificate generation, and NuGet
-# extracting XML doc files during restore. Matches the
-# nikcio-openapi-codegen v3 port.
-export DOTNET_GENERATE_ASPNET_CERTIFICATE=false
-export NUGET_XMLDOC_MODE=skip
-EOF
-
-ENV DOTNET_CLI_TELEMETRY_OPTOUT=1 \
+# Image ENV reaches both login and non-login shells (ENV PATH merges into
+# the composed image); the profile script only covers a custom $HOME.
+ENV DOTNET_ROOT=/opt/dotnet \
+    PATH=/opt/dotnet/tools:/home/agent/.dotnet/tools \
+    DOTNET_CLI_TELEMETRY_OPTOUT=1 \
     DOTNET_NOLOGO=1 \
     DOTNET_GENERATE_ASPNET_CERTIFICATE=false \
     NUGET_XMLDOC_MODE=skip
+
+COPY <<'EOF' /etc/profile.d/sbx-v3-dotnet.sh
+case ":$PATH:" in
+  *:"${HOME}/.dotnet/tools":*) ;;
+  *) export PATH="$PATH:${HOME}/.dotnet/tools" ;;
+esac
+EOF
