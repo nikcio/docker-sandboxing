@@ -30,6 +30,7 @@ kits:
   - git+https://github.com/nikcio/docker-sandboxing.git#dir=mixins-v3/github-cli&ref=v5.3.0             # git push auth (proxy-managed GitHub token)
   - git+https://github.com/nikcio/docker-sandboxing.git#dir=mixins-v3/go&ref=v5.3.0                     # Go toolchain (module proxy egress)
   - git+https://github.com/nikcio/docker-sandboxing.git#dir=mixins-v3/docker-hub&ref=v5.3.0             # in-sandbox docker (Docker Hub registry egress)
+  - git+https://github.com/nikcio/docker-sandboxing.git#dir=mixins-v3/node&ref=v5.3.0                   # node/npm (required by playwright)
   - git+https://github.com/nikcio/docker-sandboxing.git#dir=mixins-v3/playwright&ref=v5.3.0             # Playwright + Chromium headless shell
 # x-release-please-end-version
 
