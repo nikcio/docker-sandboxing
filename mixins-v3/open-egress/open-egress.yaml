@@ -15,3 +15,16 @@ capabilities:
         allow: ["**"]
       runtime:
         allow: ["**"]
+
+  - type: com.docker.sandbox/agent-context@1
+    optional: true
+    config: &agent-context
+      content: |
+        Outbound network egress is unrestricted (`**` allow-all in both install
+        and runtime phases), except where local deny rules or organization
+        policies take precedence. If a host is blocked by policy, stop rather
+        than loop-retrying and report it so the user can check `sbx policy log`.
+
+  - type: com.docker.sandbox/agent-context@2
+    optional: true
+    config: *agent-context

@@ -40,3 +40,15 @@ capabilities:
           # NuGet (the `dotnet tool install`/`update` upgrades)
           - nuget.org:443
           - "*.nuget.org:443"
+
+  - type: com.docker.sandbox/agent-context@1
+    optional: true
+    config: &agent-context
+      content: |
+        - `Nikcio.OpenApiCodeGen` (the `openapi-codegen` CLI) is preinstalled for generating C# models from OpenAPI 3.x documents, with its bundled .NET SDK under `/opt/dotnet` and global tool under `/opt/agent-dotnet-tools/tools`.
+        - If running in a non-login shell without `openapi-codegen` or `DOTNET_ROOT` set, source `/etc/profile.d/sbx-v3-openapi-codegen.sh`.
+        - Documentation is at `https://openapi.nikcio.com`. NuGet (`nuget.org`) is allowed for `dotnet tool` updates.
+
+  - type: com.docker.sandbox/agent-context@2
+    optional: true
+    config: *agent-context

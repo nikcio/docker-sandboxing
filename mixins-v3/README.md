@@ -19,6 +19,11 @@ in the `kits:` list of an `sbxenv.yaml`.
     `service`/`apiKey` shape as the platform credential model).
   - `com.docker.sandbox/lifecycle@1` — `startup:` and `files:` hooks; hook
     `env` is deny-by-default, so needed variables are declared explicitly.
+  - `com.docker.sandbox/agent-context@1` /
+    `com.docker.sandbox/agent-context@2` — optional inline operating
+    guidance for agents (declared via a shared YAML anchor without
+    `delivery`, so `@1` accepts the schema and `@2` defaults to
+    progressive delivery).
 - **`<name>.dockerfile`** (optional) — the content recipe. Installs run as
   Dockerfile `RUN` at image build and are baked into the mixin layer, so
   every sandbox composed with the mixin starts with the tool present and

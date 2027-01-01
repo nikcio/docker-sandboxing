@@ -39,3 +39,15 @@ capabilities:
           - docs.omnium.no:443
           - help.omnium.no:443
           - status.omnium.no:443
+
+  - type: com.docker.sandbox/agent-context@1
+    optional: true
+    config: &agent-context
+      content: |
+        - `OMNIUM_API_KEY` is a proxy-managed sentinel placeholder; the proxy injects `Authorization: Bearer <token>` on `api.omnium.no` (prod), `apitest.omnium.no` (test), and `apidev.omnium.no` (dev, shares data with test).
+        - Each API host serves Swagger UI at `/documentation`. `docs.omnium.no`, `help.omnium.no`, and `status.omnium.no` are reachable without a token.
+        - Never read, print, log, or overwrite `OMNIUM_API_KEY` or other secrets.
+
+  - type: com.docker.sandbox/agent-context@2
+    optional: true
+    config: *agent-context

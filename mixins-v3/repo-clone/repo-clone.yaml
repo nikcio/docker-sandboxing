@@ -84,3 +84,15 @@ capabilities:
           description: >
             Clone the repositories listed in the `repositories` kit argument
             into the workspace (skips ones the github token cannot access)
+
+  - type: com.docker.sandbox/agent-context@1
+    optional: true
+    config: &agent-context
+      content: |
+        - Extra repositories from the `repositories` kit argument are shallow-cloned (`--depth 1`) once at sandbox creation into `$WORKSPACE_DIR/<repo>` (default `/home/agent/workspace/<repo>`).
+        - Existing directories or symlinks at the target path are left untouched. Repositories that fail to clone are skipped with a `repo-clone:` warning in the creation log.
+        - Because clones are shallow, unshallow before operations that require full git history.
+
+  - type: com.docker.sandbox/agent-context@2
+    optional: true
+    config: *agent-context

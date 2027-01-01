@@ -40,3 +40,15 @@ capabilities:
           # SDK download CDN. The single-label rule above doesn't match the
           # sub-subdomain builds.dotnet.microsoft.com
           - "*.dotnet.microsoft.com:443"
+
+  - type: com.docker.sandbox/agent-context@1
+    optional: true
+    config: &agent-context
+      content: |
+        - The .NET SDK lives under `DOTNET_ROOT=/opt/dotnet`, symlinked at `/usr/local/bin/dotnet`, with global tools on `PATH` under `/opt/dotnet/tools` and `$HOME/.dotnet/tools` (default `/home/agent/.dotnet/tools`).
+        - Telemetry, logo, first-run ASP.NET dev cert generation, and NuGet XML doc extraction are disabled (`DOTNET_CLI_TELEMETRY_OPTOUT=1`, `DOTNET_NOLOGO=1`, `DOTNET_GENERATE_ASPNET_CERTIFICATE=false`, `NUGET_XMLDOC_MODE=skip`).
+        - If a large build is OOM-killed, check `free -h` / `nproc` and retry with reduced parallelism (e.g. `dotnet build -m:1` or `-maxcpucount`).
+
+  - type: com.docker.sandbox/agent-context@2
+    optional: true
+    config: *agent-context
