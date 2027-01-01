@@ -48,3 +48,15 @@ capabilities:
           # pnpm's own errors point here (e.g. the minimumReleaseAge gate
           # PNPM_CONFIG_MINIMUM_RELEASE_AGE links pnpm.io/settings#minimumreleaseageexclude)
           - pnpm.io:443
+
+  - type: com.docker.sandbox/agent-context@1
+    optional: true
+    config: &agent-context
+      content: |
+        - `PNPM_CONFIG_MINIMUM_RELEASE_AGE=1440` causes `pnpm` to block npm package versions published less than 24 hours ago as a supply-chain safeguard.
+        - If `pnpm` fails with a minimum-release-age error, explain that this is an intentional sandbox policy and wait or use an older release instead of bypassing or overriding the setting without user approval.
+        - No `nvm` is installed; Node.js and `pnpm` versions are fixed at image build time.
+
+  - type: com.docker.sandbox/agent-context@2
+    optional: true
+    config: *agent-context

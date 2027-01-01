@@ -149,3 +149,23 @@ capabilities:
           # Plugins and MCP servers install from npm at start.
           - registry.npmjs.org:443
           - "*.npmjs.org:443"
+
+  - type: com.docker.sandbox/agent-context@1
+    optional: true
+    config: &agent-context
+      filename: AGENTS.md
+      directory: /home/agent/.config/opencode
+      content: |
+        # Sandbox environment
+
+        - Outbound network egress is deny-by-default. Do not loop-retry blocked hosts; stop and ask the user to inspect `sbx policy log` on the host so the owning mixin or policy can be updated.
+        - Bind dev servers to `0.0.0.0` (not `127.0.0.1`) so published ports are reachable from the host.
+        - Reach services running on the host via `host.docker.internal` instead of `localhost`.
+        - Check `nproc` and `free -h` before large builds, and reduce build concurrency (e.g. `-j`) after an OOM kill.
+        - OpenCode ships with a permissive `~/.config/opencode/opencode.json` (`overwrite: false`, `autoupdate: false`, `share: disabled`, `websearch: deny`); the sandbox is the isolation boundary. Keep OpenCode data/cache/state under the agent home XDG defaults (do not point XDG variables at root-owned `/opt/opencode-home`).
+        - Free models are disabled by default (`OPENCODE_DISABLE_FREE_MODELS=1`) unless built with `freeModels: "true"`, which also adds `opencode` to `enabled_providers`.
+        - When `MCP_GATEWAY_URL` is set, startup registers `mcp-gateway` under `mcp.servers` in `~/.config/opencode/opencode.json(c)`.
+
+  - type: com.docker.sandbox/agent-context@2
+    optional: true
+    config: *agent-context

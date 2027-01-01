@@ -53,3 +53,15 @@ capabilities:
           - rust-lang.org:443
           - "*.rust-lang.org:443"
           - docs.rs:443
+
+  - type: com.docker.sandbox/agent-context@1
+    optional: true
+    config: &agent-context
+      content: |
+        - `RUSTUP_HOME=/opt/rustup` and `CARGO_HOME=/opt/cargo` are owned by the agent user (`1000:1000`), with `/opt/cargo/bin` on `PATH` and proxies linked into `/usr/local/bin`.
+        - `rust-analyzer` is preinstalled (along with `rustfmt` and `clippy` in the default profile).
+        - If a build is OOM-killed, check `free -h` / `nproc` and reduce parallelism with `cargo build -j <n>`.
+
+  - type: com.docker.sandbox/agent-context@2
+    optional: true
+    config: *agent-context

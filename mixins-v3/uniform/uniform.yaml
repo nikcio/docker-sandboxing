@@ -44,3 +44,14 @@ capabilities:
           # exactly.
           - eu.uniform.app:443
           - eu.uniform.global:443
+
+  - type: com.docker.sandbox/agent-context@1
+    optional: true
+    config: &agent-context
+      content: |
+        - `UNIFORM_API_KEY` is a proxy-managed sentinel placeholder; the proxy injects the real `x-api-key` header on `uniform.app`, `eu.uniform.app` (Management API), `uniform.global`, and `eu.uniform.global` (Edge Delivery API).
+        - Never read, print, log, or overwrite `UNIFORM_API_KEY` or other secrets. If API calls return auth errors, ask the user to verify `sbx secret set uniform` and credential approval on the host.
+
+  - type: com.docker.sandbox/agent-context@2
+    optional: true
+    config: *agent-context

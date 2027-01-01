@@ -213,3 +213,15 @@ capabilities:
           - github.com:443
           - "*.github.com:443"
           - "*.githubusercontent.com:443"
+
+  - type: com.docker.sandbox/agent-context@1
+    optional: true
+    config: &agent-context
+      content: |
+        - Git committer identity is locked to the owner of the GitHub credential via `/usr/local/bin/git`, `/etc/git-identity`, and read-only `/etc/gitconfig` and `~/.gitconfig`. Do not attempt `git config user.name` or `git config user.email` (the wrapper rejects overrides).
+        - Non-interactive git defaults are configured (`core.editor=true`, `pull.rebase=false`, `merge.ff=false`, `safe.directory='*'`).
+        - GitHub auth is proxy-managed: `gh` and git-over-HTTPS receive only a sentinel token in the sandbox (`GH_TOKEN`/`GITHUB_TOKEN`), and the proxy injects the real credential on GitHub hosts. Do not print, overwrite, or ask the user to paste a token into the sandbox.
+
+  - type: com.docker.sandbox/agent-context@2
+    optional: true
+    config: *agent-context
