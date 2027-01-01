@@ -1,0 +1,2 @@
+#!/bin/sh
+exec python3 /opt/sbx-desktop/desktop_mcp.py "$@"

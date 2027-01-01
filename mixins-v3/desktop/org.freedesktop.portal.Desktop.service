@@ -1,0 +1,3 @@
+[D-BUS Service]
+Name=org.freedesktop.portal.Desktop
+Exec=/bin/sh -c '[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] && exec /usr/libexec/xdg-desktop-portal || exit 1'
