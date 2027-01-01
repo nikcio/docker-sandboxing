@@ -1,0 +1,158 @@
+# syntax=docker/sandbox-kit:3
+schemaVersion: "3"
+kind: mixin
+displayName: VM Ergonomics
+description: Tunes file, inotify, and mmap limits, adds Ghostty/Kitty terminfo, IPv4-first DNS, apt lock timeout, and tmux defaults.
+
+args:
+  ncursesTermVersion:
+    default: ""
+    pattern: '^$|^[0-9][0-9A-Za-z.+~:-]*$'
+    description: ncurses-term apt package version used to extract Ghostty and Kitty terminfo (empty installs the latest).
+    buildArg: NCURSES_TERM_VERSION_ARG
+  nofileSoft:
+    default: "65536"
+    pattern: '^[0-9]+$'
+    description: Soft open-file limit (nofile) written to limits.d and raised in shells up to the current hard limit.
+  nofileHard:
+    default: "1048576"
+    pattern: '^[0-9]+$'
+    description: Hard open-file limit (nofile) written to limits.d.
+  inotifyWatches:
+    default: "524288"
+    pattern: '^[0-9]+$'
+    description: Value for fs.inotify.max_user_watches in sysctl.d and best-effort startup sysctl.
+  inotifyInstances:
+    default: "1024"
+    pattern: '^[0-9]+$'
+    description: Value for fs.inotify.max_user_instances in sysctl.d and best-effort startup sysctl.
+  maxMapCount:
+    default: "1048576"
+    pattern: '^[0-9]+$'
+    description: Value for vm.max_map_count in sysctl.d and best-effort startup sysctl.
+
+provides:
+  - vm-ergonomics
+
+version: "1.0.0"
+
+dockerfile: vm-ergonomics.dockerfile
+
+capabilities:
+  - type: com.docker.sandbox/lifecycle@1
+    config:
+      install:
+        - command:
+            - sh
+            - -c
+            - |
+              set -e
+              nofile_soft='${{ kit.args.nofileSoft }}'
+              nofile_hard='${{ kit.args.nofileHard }}'
+              inotify_watches='${{ kit.args.inotifyWatches }}'
+              inotify_instances='${{ kit.args.inotifyInstances }}'
+              max_map_count='${{ kit.args.maxMapCount }}'
+
+              mkdir -p /etc/security/limits.d /etc/profile.d /etc/sysctl.d
+
+              cat > /etc/security/limits.d/90-sbx-ergonomics.conf <<EOF
+              * soft nofile ${nofile_soft}
+              * hard nofile ${nofile_hard}
+              EOF
+              chmod 0644 /etc/security/limits.d/90-sbx-ergonomics.conf
+
+              cat > /etc/profile.d/sbx-v3-vm-ergonomics.sh <<EOF
+              # Raise soft nofile up to ${nofile_soft} without exceeding the container/VM hard limit.
+              _sbx_target=${nofile_soft}
+              _sbx_hard="\$(ulimit -Hn 2>/dev/null || true)"
+              _sbx_soft="\$(ulimit -Sn 2>/dev/null || true)"
+              case "\$_sbx_hard" in
+                unlimited) _sbx_cap="\$_sbx_target" ;;
+                ''|*[!0-9]*) _sbx_cap="" ;;
+                *)
+                  if [ "\$_sbx_hard" -lt "\$_sbx_target" ]; then
+                    _sbx_cap="\$_sbx_hard"
+                  else
+                    _sbx_cap="\$_sbx_target"
+                  fi
+                  ;;
+              esac
+              if [ -n "\$_sbx_cap" ]; then
+                case "\$_sbx_soft" in
+                  unlimited) ;;
+                  ''|*[!0-9]*) ulimit -Sn "\$_sbx_cap" 2>/dev/null || true ;;
+                  *)
+                    if [ "\$_sbx_soft" -lt "\$_sbx_cap" ]; then
+                      ulimit -Sn "\$_sbx_cap" 2>/dev/null || true
+                    fi
+                    ;;
+                esac
+              fi
+              unset _sbx_target _sbx_hard _sbx_soft _sbx_cap
+              EOF
+              chmod 0644 /etc/profile.d/sbx-v3-vm-ergonomics.sh
+
+              # Keep non-login bash sessions aligned via BASH_ENV=/etc/sandbox-persistent.sh.
+              _sbx_line='[ -r /etc/profile.d/sbx-v3-vm-ergonomics.sh ] && . /etc/profile.d/sbx-v3-vm-ergonomics.sh'
+              if [ ! -f /etc/sandbox-persistent.sh ]; then
+                : > /etc/sandbox-persistent.sh
+                chmod 0644 /etc/sandbox-persistent.sh
+              fi
+              if ! grep -Fqx "$_sbx_line" /etc/sandbox-persistent.sh; then
+                printf '%s\n' "$_sbx_line" >> /etc/sandbox-persistent.sh
+              fi
+              unset _sbx_line
+
+              if [ ! -f /etc/gai.conf ]; then
+                printf 'precedence ::ffff:0:0/96  100\n' > /etc/gai.conf
+                chmod 0644 /etc/gai.conf
+              elif ! grep -Eq '^[[:space:]]*precedence[[:space:]]+::ffff:0:0/96[[:space:]]+100([[:space:]]|$)' /etc/gai.conf; then
+                if [ -s /etc/gai.conf ] && [ -n "$(tail -c 1 /etc/gai.conf)" ]; then
+                  printf '\n' >> /etc/gai.conf
+                fi
+                printf 'precedence ::ffff:0:0/96  100\n' >> /etc/gai.conf
+              fi
+
+              cat > /etc/sysctl.d/90-sbx-ergonomics.conf <<EOF
+              fs.inotify.max_user_watches=${inotify_watches}
+              fs.inotify.max_user_instances=${inotify_instances}
+              vm.max_map_count=${max_map_count}
+              EOF
+              chmod 0644 /etc/sysctl.d/90-sbx-ergonomics.conf
+          user: "0"
+          description: >
+            Configure nofile limits, shell ulimit profile script wired into
+            /etc/sandbox-persistent.sh, IPv4-first /etc/gai.conf, and sysctl.d
+            inotify/mmap defaults (idempotent)
+      startup:
+        - command:
+            - sh
+            - -c
+            - |
+              # Re-apply sysctl limits on boot; read-only /proc/sys in unprivileged
+              # runtimes is expected and must not block sandbox startup.
+              if command -v sysctl >/dev/null 2>&1; then
+                sysctl -w 'fs.inotify.max_user_watches=${{ kit.args.inotifyWatches }}' >/dev/null 2>&1 || true
+                sysctl -w 'fs.inotify.max_user_instances=${{ kit.args.inotifyInstances }}' >/dev/null 2>&1 || true
+                sysctl -w 'vm.max_map_count=${{ kit.args.maxMapCount }}' >/dev/null 2>&1 || true
+              fi
+          user: "0"
+          description: >
+            Apply inotify and vm.max_map_count sysctl settings on startup
+            (best-effort; skips cleanly on read-only /proc/sys)
+
+  - type: com.docker.sandbox/agent-context@1
+    optional: true
+    config: &agent-context
+      content: |
+        This sandbox applies VM ergonomics defaults: raised open-file (`nofile`),
+        inotify watch/instance, and `vm.max_map_count` limits (`limits.d`,
+        `sysctl.d`, and `/etc/profile.d/sbx-v3-vm-ergonomics.sh` sourced from
+        `/etc/sandbox-persistent.sh`), `xterm-ghostty` and `xterm-kitty`
+        terminfo entries, IPv4-first address resolution in `/etc/gai.conf`, a
+        600s apt dpkg lock timeout in `/etc/apt/apt.conf.d/55-sbx-lock`, and
+        agent-friendly defaults in `/etc/tmux.conf`.
+
+  - type: com.docker.sandbox/agent-context@2
+    optional: true
+    config: *agent-context
