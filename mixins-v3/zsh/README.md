@@ -54,10 +54,34 @@ the mixin's `kits:` line.
     updates.
   - Seeds `~/.zshrc` from the Oh My Zsh template (never overwrites an
     existing one).
+  - Idempotently appends
+    `[ -r /etc/sandbox-persistent.sh ] && emulate sh -c '. /etc/sandbox-persistent.sh'`
+    to `~/.zshrc` (preserving `agent:agent` ownership) so interactive zsh
+    shells load persistent sandbox environment exports under POSIX sh
+    emulation without tripping zsh globbing or word splitting.
 - The agent's `~/.zshrc` is agent-owned; the agent is free to customize
   plugins/themes afterwards.
-- Scripts and `exec` calls still run through bash; only interactive/
-  login shells pick up zsh.
+- Scripts and `exec` calls that explicitly invoke bash still run through
+  bash; only interactive/login shells (and tools that honor `/etc/passwd`)
+  pick up zsh.
+
+## Login shell caveats
+
+Changing the `agent` user's `/etc/passwd` shell to `/usr/bin/zsh` affects
+any agent or tool that spawns shells via the login shell rather than
+calling `/bin/bash` directly:
+
+- **Unquoted globs (`NOMATCH`).** Zsh errors on unmatched globs instead of
+  passing the literal pattern through, so unquoted arguments like URLs
+  containing `?` or `[...]` and package specifiers need quoting.
+- **Reserved lowercase variables.** Names such as `path`, `status`,
+  `fpath`, `cdpath`, and `manpath` are special in zsh (for example,
+  `status` is read-only and mirrors `$?`, and `path` is tied to `$PATH`),
+  so POSIX shell snippets assigning those names fail or clobber state.
+- **`BASH_ENV` bypass.** Zsh ignores `BASH_ENV`, so non-interactive
+  `zsh -c` invocations do not read `/etc/sandbox-persistent.sh` (or
+  `~/.zshrc`). Interactive zsh shells load it through the `~/.zshrc`
+  line above.
 
 ## Runtime egress
 
