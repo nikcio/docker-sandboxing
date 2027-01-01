@@ -67,10 +67,20 @@ capabilities:
                 cp /opt/oh-my-zsh/templates/zshrc.zsh-template /home/agent/.zshrc
                 chown agent:agent /home/agent/.zshrc
               fi
+              # Source /etc/sandbox-persistent.sh under POSIX sh emulation so
+              # POSIX constructs in mixin profile scripts do not trip zsh
+              # globbing or word splitting, and env vars reach zsh shells that
+              # bypass Bash's BASH_ENV.
+              line="[ -r /etc/sandbox-persistent.sh ] && emulate sh -c '. /etc/sandbox-persistent.sh'"
+              if ! grep -qFx "$line" /home/agent/.zshrc; then
+                printf '\n%s\n' "$line" >> /home/agent/.zshrc
+                chown agent:agent /home/agent/.zshrc
+              fi
           user: "root"
           description: >
-            Make zsh the agent's login shell and seed .zshrc from the baked
-            Oh My Zsh template (idempotent)
+            Make zsh the agent's login shell, seed .zshrc from the baked
+            Oh My Zsh template, and ensure .zshrc sources
+            /etc/sandbox-persistent.sh (idempotent)
 
   - type: com.docker.sandbox/network-policy@1
     config:
