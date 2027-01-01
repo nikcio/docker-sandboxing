@@ -1,0 +1,771 @@
+#!/usr/bin/env python3
+"""Manage detached background jobs and publish sandbox ports via _sbx/api/ports."""
+
+from __future__ import annotations
+
+import argparse
+from collections import deque
+from datetime import datetime, timezone
+import http.client
+import ipaddress
+import json
+import os
+import re
+import secrets
+import signal
+import socket
+import struct
+import subprocess
+import sys
+import tempfile
+import time
+from typing import Any
+import urllib.parse
+
+JOB_NAME_RE = re.compile(r"^[A-Za-z0-9._-]+$")
+DEFAULT_WAIT_PORT_SECS = 15.0
+DEFAULT_STOP_TIMEOUT_SECS = 5.0
+DEFAULT_LOG_LINES = 100
+DEFAULT_PUBLISH_TIMEOUT_SECS = 30.0
+TCP_LISTEN_STATE = "0A"
+
+
+def jobs_dir() -> str:
+    return os.environ.get("SBX_JOBS_DIR") or "/tmp/sbx-jobs"
+
+
+def ensure_jobs_dir() -> str:
+    path = jobs_dir()
+    os.makedirs(path, mode=0o700, exist_ok=True)
+    return path
+
+
+def utc_now() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def validate_job_name(name: str) -> str:
+    if not name or name in (".", "..") or not JOB_NAME_RE.fullmatch(name):
+        raise ValueError(
+            f"invalid job name {name!r}: use only ASCII letters, digits, '.', '_', and '-'"
+        )
+    return name
+
+
+def validate_port(raw: str | int) -> int:
+    try:
+        port = int(raw)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"invalid port {raw!r}: must be an integer 1..65535") from exc
+    if port < 1 or port > 65535:
+        raise ValueError(f"invalid port {port}: must be between 1 and 65535")
+    return port
+
+
+def state_path(name: str) -> str:
+    return os.path.join(jobs_dir(), f"{name}.json")
+
+
+def log_path(name: str) -> str:
+    return os.path.join(jobs_dir(), f"{name}.log")
+
+
+def generate_job_name(cmd: list[str], port: int | None) -> str:
+    base = os.path.basename(cmd[0]) if cmd else "job"
+    base = re.sub(r"[^A-Za-z0-9._-]+", "-", base).strip(".-_") or "job"
+    base = base[:24]
+    parts = [base]
+    if port is not None:
+        parts.append(str(port))
+    while True:
+        candidate = "-".join([*parts, secrets.token_hex(2)])
+        if not os.path.exists(state_path(candidate)):
+            return candidate
+
+
+def save_state(state: dict[str, Any]) -> None:
+    directory = ensure_jobs_dir()
+    target = os.path.join(directory, f"{state['name']}.json")
+    fd, tmp_path = tempfile.mkstemp(prefix=f".{state['name']}.", suffix=".tmp", dir=directory)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            json.dump(state, fh, indent=2, sort_keys=True)
+            fh.write("\n")
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp_path, target)
+    except BaseException:
+        try:
+            os.unlink(tmp_path)
+        except OSError:
+            pass
+        raise
+
+
+def load_state(name: str) -> dict[str, Any]:
+    path = state_path(name)
+    with open(path, "r", encoding="utf-8") as fh:
+        data = json.load(fh)
+    if not isinstance(data, dict):
+        raise ValueError(f"corrupt job state in {path}")
+    return data
+
+
+def iter_jobs() -> list[dict[str, Any]]:
+    directory = jobs_dir()
+    if not os.path.isdir(directory):
+        return []
+    jobs: list[dict[str, Any]] = []
+    for entry in sorted(os.listdir(directory)):
+        if not entry.endswith(".json") or entry.startswith("."):
+            continue
+        path = os.path.join(directory, entry)
+        try:
+            with open(path, "r", encoding="utf-8") as fh:
+                data = json.load(fh)
+            if isinstance(data, dict) and isinstance(data.get("name"), str):
+                jobs.append(data)
+        except (OSError, json.JSONDecodeError) as exc:
+            print(f"warning: skipping unreadable state file {path}: {exc}", file=sys.stderr)
+    return jobs
+
+
+def proc_stat(pid: int) -> tuple[str, int] | None:
+    """Return (state, pgrp) from /proc/<pid>/stat, or None if unavailable."""
+    try:
+        with open(f"/proc/{pid}/stat", "r", encoding="utf-8") as fh:
+            raw = fh.read()
+    except OSError:
+        return None
+    # comm is parenthesized and may contain spaces or ')'.
+    rparen = raw.rfind(")")
+    if rparen == -1:
+        return None
+    fields = raw[rparen + 2 :].split()
+    if len(fields) < 3:
+        return None
+    try:
+        return fields[0], int(fields[2])
+    except ValueError:
+        return None
+
+
+def is_pid_running(pid: Any) -> bool:
+    if not isinstance(pid, int) or pid <= 0:
+        return False
+    stat = proc_stat(pid)
+    if stat is not None:
+        state, _ = stat
+        return state not in ("Z", "X", "x")
+    try:
+        os.kill(pid, 0)
+        return True
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+
+
+def is_pgid_running(pgid: Any) -> bool:
+    if not isinstance(pgid, int) or pgid <= 1:
+        return False
+    if os.path.isdir("/proc"):
+        try:
+            entries = os.listdir("/proc")
+        except OSError:
+            entries = []
+        for entry in entries:
+            if not entry.isdigit():
+                continue
+            stat = proc_stat(int(entry))
+            if stat is not None:
+                state, pgrp = stat
+                if pgrp == pgid and state not in ("Z", "X", "x"):
+                    return True
+        return False
+    try:
+        os.killpg(pgid, 0)
+        return True
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+
+
+def tail_lines(path: str, count: int) -> list[str]:
+    if count <= 0:
+        return []
+    try:
+        with open(path, "r", encoding="utf-8", errors="replace") as fh:
+            return list(deque(fh, maxlen=count))
+    except OSError:
+        return []
+
+
+def parse_proc_net_listen_addrs(content: str, port: int, ipv6: bool) -> list[str]:
+    """Extract listening local IP strings for `port` from /proc/net/tcp{,6}."""
+    addrs: list[str] = []
+    for line in content.splitlines()[1:]:
+        parts = line.split()
+        if len(parts) < 4 or parts[3].upper() != TCP_LISTEN_STATE:
+            continue
+        local = parts[1]
+        if ":" not in local:
+            continue
+        ip_hex, port_hex = local.rsplit(":", 1)
+        try:
+            local_port = int(port_hex, 16)
+        except ValueError:
+            continue
+        if local_port != port:
+            continue
+        try:
+            if ipv6:
+                if len(ip_hex) != 32:
+                    continue
+                # Linux formats each 32-bit word in host byte order.
+                words = [int(ip_hex[i : i + 8], 16) for i in range(0, 32, 8)]
+                addr: ipaddress.IPv4Address | ipaddress.IPv6Address = ipaddress.IPv6Address(
+                    struct.pack("=4I", *words)
+                )
+            else:
+                if len(ip_hex) != 8:
+                    continue
+                addr = ipaddress.IPv4Address(struct.pack("=I", int(ip_hex, 16)))
+        except (ValueError, struct.error):
+            continue
+        addrs.append(str(addr))
+    return addrs
+
+
+def is_loopback_addr(raw: str) -> bool:
+    addr = ipaddress.ip_address(raw)
+    if isinstance(addr, ipaddress.IPv6Address) and addr.ipv4_mapped is not None:
+        return addr.ipv4_mapped.is_loopback
+    return addr.is_loopback
+
+
+def find_listening_addrs(port: int) -> list[str]:
+    addrs: list[str] = []
+    for path, ipv6 in (("/proc/net/tcp", False), ("/proc/net/tcp6", True)):
+        try:
+            with open(path, "r", encoding="utf-8") as fh:
+                content = fh.read()
+        except OSError:
+            continue
+        addrs.extend(parse_proc_net_listen_addrs(content, port, ipv6=ipv6))
+    return addrs
+
+
+def warn_if_loopback_only(port: int) -> None:
+    addrs = find_listening_addrs(port)
+    if addrs and all(is_loopback_addr(addr) for addr in addrs):
+        unique = ", ".join(dict.fromkeys(addrs))
+        print(
+            f"warning: port {port} is bound only to loopback ({unique}); "
+            "bind to 0.0.0.0 or :: so host port forwarding can reach it",
+            file=sys.stderr,
+        )
+
+
+def format_url(host_ip: str, host_port: int) -> str:
+    if ":" in host_ip and not host_ip.startswith("["):
+        return f"http://[{host_ip}]:{host_port}"
+    return f"http://{host_ip}:{host_port}"
+
+
+def extract_published_endpoint(payload: Any, sandbox_port: int) -> tuple[str, int]:
+    entry: dict[str, Any] | None = None
+    if isinstance(payload, list):
+        for item in payload:
+            if isinstance(item, dict) and item.get("sandbox_port") == sandbox_port:
+                entry = item
+                break
+        if entry is None and payload and isinstance(payload[0], dict):
+            entry = payload[0]
+    elif isinstance(payload, dict):
+        entry = payload
+    if entry is None:
+        raise ValueError(f"unexpected ports API response: {payload!r}")
+    host_ip = entry.get("host_ip")
+    host_port = entry.get("host_port")
+    if not isinstance(host_ip, str) or not host_ip:
+        raise ValueError(f"ports API response missing host_ip: {entry!r}")
+    try:
+        parsed_port = validate_port(host_port)
+    except ValueError as exc:
+        raise ValueError(f"ports API response has invalid host_port: {entry!r}") from exc
+    return host_ip, parsed_port
+
+
+def publish_port(port: int, timeout: float = DEFAULT_PUBLISH_TIMEOUT_SECS) -> tuple[str, int]:
+    proxy_url = os.environ.get("HTTP_PROXY") or os.environ.get("http_proxy") or ""
+    if not proxy_url:
+        raise RuntimeError("HTTP_PROXY is not set; sandbox port publishing API is unavailable")
+    parsed = urllib.parse.urlsplit(proxy_url)
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        raise RuntimeError(f"HTTP_PROXY is not a valid http(s) URL: {proxy_url!r}")
+    conn_port = parsed.port or (443 if parsed.scheme == "https" else 80)
+    path = f"{parsed.path.rstrip('/')}/_sbx/api/ports"
+    body = json.dumps([{"sandbox_port": port}]).encode("utf-8")
+    conn_cls = (
+        http.client.HTTPSConnection if parsed.scheme == "https" else http.client.HTTPConnection
+    )
+    # Connect directly to the proxy endpoint (equivalent to `curl --noproxy '*'`).
+    conn = conn_cls(parsed.hostname, conn_port, timeout=timeout)
+    try:
+        conn.request(
+            "POST",
+            path,
+            body=body,
+            headers={"Content-Type": "application/json", "Accept": "application/json"},
+        )
+        resp = conn.getresponse()
+        raw_body = resp.read().decode("utf-8", errors="replace")
+    except OSError as exc:
+        raise RuntimeError(f"failed to reach {parsed.scheme}://{parsed.hostname}:{conn_port}{path}: {exc}") from exc
+    finally:
+        conn.close()
+
+    if not (200 <= resp.status < 300):
+        snippet = raw_body.strip().replace("\n", " ")[:200]
+        detail = f": {snippet}" if snippet else ""
+        raise RuntimeError(f"ports API returned HTTP {resp.status}{detail}")
+
+    try:
+        payload = json.loads(raw_body)
+    except json.JSONDecodeError as exc:
+        raise RuntimeError(f"ports API returned invalid JSON: {exc}") from exc
+
+    return extract_published_endpoint(payload, port)
+
+
+def wait_for_port(proc: subprocess.Popen[bytes], port: int, timeout: float) -> tuple[bool, int | None]:
+    deadline = time.monotonic() + timeout
+    while True:
+        exit_code = proc.poll()
+        if exit_code is not None:
+            return False, exit_code
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            return False, None
+        try:
+            with socket.create_connection(("127.0.0.1", port), timeout=min(0.5, remaining)):
+                return True, None
+        except OSError:
+            sleep_for = min(0.1, max(0.0, deadline - time.monotonic()))
+            if sleep_for > 0:
+                time.sleep(sleep_for)
+
+
+def print_log_tail(path: str, count: int = 20) -> None:
+    lines = tail_lines(path, count)
+    if lines:
+        print(f"--- last {len(lines)} line(s) of {path} ---", file=sys.stderr)
+        sys.stderr.writelines(lines)
+        if not lines[-1].endswith("\n"):
+            sys.stderr.write("\n")
+
+
+def cmd_start(args: argparse.Namespace, cmd: list[str]) -> int:
+    if not cmd:
+        print("error: missing command; pass it after '--'", file=sys.stderr)
+        return 2
+
+    if args.publish and args.port is None:
+        print("error: --publish requires --port", file=sys.stderr)
+        return 2
+
+    if args.wait_port < 0:
+        print("error: --wait-port must be >= 0", file=sys.stderr)
+        return 2
+
+    port = validate_port(args.port) if args.port is not None else None
+    cwd = os.path.abspath(args.cwd) if args.cwd else os.getcwd()
+    if not os.path.isdir(cwd):
+        print(f"error: working directory does not exist: {cwd}", file=sys.stderr)
+        return 1
+
+    ensure_jobs_dir()
+    name = validate_job_name(args.name) if args.name is not None else generate_job_name(cmd, port)
+    existing_path = state_path(name)
+    if os.path.exists(existing_path):
+        try:
+            existing = load_state(name)
+        except (OSError, ValueError, json.JSONDecodeError):
+            existing = {}
+        if is_pid_running(existing.get("pid")):
+            print(
+                f"error: job '{name}' is already running (pid {existing['pid']})",
+                file=sys.stderr,
+            )
+            return 1
+
+    log = log_path(name)
+    with open(log, "wb") as log_fh:
+        try:
+            proc = subprocess.Popen(
+                cmd,
+                cwd=cwd,
+                stdin=subprocess.DEVNULL,
+                stdout=log_fh,
+                stderr=subprocess.STDOUT,
+                start_new_session=True,
+                close_fds=True,
+            )
+        except OSError as exc:
+            print(f"error: failed to start '{name}': {exc}", file=sys.stderr)
+            return 1
+
+    try:
+        pgid = os.getpgid(proc.pid)
+    except OSError:
+        pgid = proc.pid
+
+    state: dict[str, Any] = {
+        "name": name,
+        "pid": proc.pid,
+        "pgid": pgid,
+        "cwd": cwd,
+        "cmd": cmd,
+        "port": port,
+        "started_at": utc_now(),
+        "published_url": None,
+        "host_ip": None,
+        "host_port": None,
+    }
+    save_state(state)
+
+    if port is not None:
+        ready, exit_code = wait_for_port(proc, port, args.wait_port)
+        if not ready:
+            if exit_code is not None:
+                state["stopped_at"] = utc_now()
+                save_state(state)
+                print(
+                    f"error: job '{name}' exited with code {exit_code} before port {port} was ready",
+                    file=sys.stderr,
+                )
+            else:
+                print(
+                    f"error: timed out after {args.wait_port:g}s waiting for 127.0.0.1:{port} "
+                    f"(job '{name}' is still running, pid {proc.pid})",
+                    file=sys.stderr,
+                )
+            print_log_tail(log)
+            return 1
+
+        warn_if_loopback_only(port)
+
+        should_publish = not args.no_publish
+        if should_publish:
+            try:
+                host_ip, host_port = publish_port(port)
+                published_url = format_url(host_ip, host_port)
+                state["host_ip"] = host_ip
+                state["host_port"] = host_port
+                state["published_url"] = published_url
+                save_state(state)
+            except (RuntimeError, ValueError) as exc:
+                print(f"warning: port {port} was not published: {exc}", file=sys.stderr)
+
+    print(f"started {name} (pid={proc.pid}, pgid={pgid}, log={log})")
+    if state["published_url"]:
+        print(state["published_url"])
+    return 0
+
+
+def cmd_publish(args: argparse.Namespace) -> int:
+    target = args.target
+    state: dict[str, Any] | None = None
+    if JOB_NAME_RE.fullmatch(target) and target not in (".", "..") and os.path.exists(state_path(target)):
+        state = load_state(target)
+        raw_port = state.get("port")
+        if raw_port is None:
+            print(f"error: job '{target}' has no configured port", file=sys.stderr)
+            return 1
+        port = validate_port(raw_port)
+    elif target.isdigit():
+        port = validate_port(target)
+    else:
+        print(f"error: '{target}' is neither a known job name nor a valid port", file=sys.stderr)
+        return 1
+
+    try:
+        host_ip, host_port = publish_port(port)
+    except (RuntimeError, ValueError) as exc:
+        print(f"error: failed to publish port {port}: {exc}", file=sys.stderr)
+        return 1
+
+    published_url = format_url(host_ip, host_port)
+    if state is not None:
+        state["host_ip"] = host_ip
+        state["host_port"] = host_port
+        state["published_url"] = published_url
+        save_state(state)
+    print(published_url)
+    return 0
+
+
+def job_summary(state: dict[str, Any]) -> dict[str, Any]:
+    name = state["name"]
+    running = is_pid_running(state.get("pid"))
+    return {
+        "name": name,
+        "status": "running" if running else "exited",
+        "pid": state.get("pid"),
+        "pgid": state.get("pgid"),
+        "port": state.get("port"),
+        "published_url": state.get("published_url"),
+        "host_ip": state.get("host_ip"),
+        "host_port": state.get("host_port"),
+        "cwd": state.get("cwd"),
+        "cmd": state.get("cmd"),
+        "started_at": state.get("started_at"),
+        "stopped_at": state.get("stopped_at"),
+        "log": log_path(name),
+    }
+
+
+def cmd_list(args: argparse.Namespace) -> int:
+    summaries = [job_summary(state) for state in iter_jobs()]
+    if args.json:
+        print(json.dumps(summaries, indent=2))
+        return 0
+    if not summaries:
+        print("No jobs found.")
+        return 0
+    headers = ("NAME", "STATUS", "PID", "PGID", "PORT", "URL", "LOG")
+    rows = [
+        (
+            s["name"],
+            s["status"],
+            str(s["pid"] if s["pid"] is not None else "-"),
+            str(s["pgid"] if s["pgid"] is not None else "-"),
+            str(s["port"] if s["port"] is not None else "-"),
+            str(s["published_url"] or "-"),
+            s["log"],
+        )
+        for s in summaries
+    ]
+    widths = [max(len(h), *(len(r[i]) for r in rows)) for i, h in enumerate(headers)]
+    fmt = "  ".join(f"{{:<{w}}}" for w in widths)
+    print(fmt.format(*headers).rstrip())
+    for row in rows:
+        print(fmt.format(*row).rstrip())
+    return 0
+
+
+def cmd_logs(args: argparse.Namespace) -> int:
+    name = validate_job_name(args.name)
+    if args.lines < 0:
+        print("error: -n must be >= 0", file=sys.stderr)
+        return 2
+    path = log_path(name)
+    if not os.path.exists(path):
+        print(f"error: no log file for job '{name}' ({path})", file=sys.stderr)
+        return 1
+
+    try:
+        with open(path, "r", encoding="utf-8", errors="replace") as fh:
+            if args.lines > 0:
+                for line in deque(fh, maxlen=args.lines):
+                    sys.stdout.write(line)
+                sys.stdout.flush()
+            else:
+                fh.seek(0, os.SEEK_END)
+            if not args.follow:
+                return 0
+            pos = fh.tell()
+            while True:
+                chunk = fh.read()
+                if chunk:
+                    sys.stdout.write(chunk)
+                    sys.stdout.flush()
+                    pos = fh.tell()
+                else:
+                    try:
+                        size = os.path.getsize(path)
+                    except OSError:
+                        size = pos
+                    if size < pos:
+                        fh.seek(0)
+                        pos = 0
+                    time.sleep(0.1)
+    except KeyboardInterrupt:
+        return 0
+    except BrokenPipeError:
+        return 0
+
+
+def stop_one(name: str, timeout: float) -> int:
+    path = state_path(name)
+    if not os.path.exists(path):
+        print(f"error: unknown job '{name}'", file=sys.stderr)
+        return 1
+
+    state = load_state(name)
+    pid = state.get("pid")
+    pgid = state.get("pgid") if isinstance(state.get("pgid"), int) else pid
+    already_stopped = bool(state.get("stopped_at")) and not is_pid_running(pid)
+
+    def mark_stopped() -> None:
+        state["stopped_at"] = state.get("stopped_at") or utc_now()
+        state["published_url"] = None
+        state["host_ip"] = None
+        state["host_port"] = None
+        save_state(state)
+
+    if already_stopped or (not is_pid_running(pid) and not is_pgid_running(pgid)):
+        mark_stopped()
+        print(f"job '{name}' already exited")
+        return 0
+
+    if not isinstance(pgid, int) or pgid <= 1 or pgid == os.getpgrp():
+        if isinstance(pid, int) and pid > 1 and pid != os.getpid():
+            send_signal = lambda sig: os.kill(pid, sig)
+            still_alive = lambda: is_pid_running(pid)
+        else:
+            print(f"error: refusing to signal invalid process group {pgid!r} for job '{name}'", file=sys.stderr)
+            return 1
+    else:
+        send_signal = lambda sig: os.killpg(pgid, sig)
+        still_alive = lambda: is_pgid_running(pgid)
+
+    try:
+        send_signal(signal.SIGTERM)
+    except ProcessLookupError:
+        pass
+
+    deadline = time.monotonic() + timeout
+    while still_alive() and time.monotonic() < deadline:
+        time.sleep(0.05)
+
+    forced = False
+    if still_alive():
+        forced = True
+        try:
+            send_signal(signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        kill_deadline = time.monotonic() + 1.0
+        while still_alive() and time.monotonic() < kill_deadline:
+            time.sleep(0.05)
+
+    mark_stopped()
+    suffix = " (SIGKILL)" if forced else ""
+    print(f"stopped {name} (pid={pid}, pgid={pgid}){suffix}")
+    return 0
+
+
+def cmd_stop(args: argparse.Namespace) -> int:
+    if args.timeout < 0:
+        print("error: --timeout must be >= 0", file=sys.stderr)
+        return 2
+    if args.all:
+        jobs = iter_jobs()
+        if not jobs:
+            print("No jobs to stop.")
+            return 0
+        rc = 0
+        for job in jobs:
+            if stop_one(job["name"], args.timeout) != 0:
+                rc = 1
+        return rc
+    if not args.name:
+        print("error: provide a job name or --all", file=sys.stderr)
+        return 2
+    return stop_one(validate_job_name(args.name), args.timeout)
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="sbx-job",
+        description="Manage detached background jobs and sandbox port publishing.",
+    )
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    start_p = sub.add_parser("start", help="Start a detached job (pass command after '--')")
+    start_p.add_argument("--name", help="Job name (letters, digits, '.', '_', '-')")
+    start_p.add_argument("--port", type=int, help="TCP port to wait for and publish")
+    start_p.add_argument("--cwd", help="Working directory for the job")
+    start_p.add_argument(
+        "--wait-port",
+        type=float,
+        default=DEFAULT_WAIT_PORT_SECS,
+        help=f"Seconds to wait for --port on 127.0.0.1 (default: {DEFAULT_WAIT_PORT_SECS:g})",
+    )
+    pub_group = start_p.add_mutually_exclusive_group()
+    pub_group.add_argument(
+        "--publish",
+        action="store_true",
+        help="Publish --port via _sbx/api/ports (default when --port is given)",
+    )
+    pub_group.add_argument(
+        "--no-publish",
+        action="store_true",
+        help="Do not publish --port via _sbx/api/ports",
+    )
+
+    pub_p = sub.add_parser("publish", help="Publish a job's configured port or a numeric port")
+    pub_p.add_argument("target", help="Job name or port number")
+
+    list_p = sub.add_parser("list", help="List tracked jobs and live status")
+    list_p.add_argument("--json", action="store_true", help="Output JSON")
+
+    logs_p = sub.add_parser("logs", help="Show or follow a job's log output")
+    logs_p.add_argument("name", help="Job name")
+    logs_p.add_argument(
+        "-n",
+        "--lines",
+        type=int,
+        default=DEFAULT_LOG_LINES,
+        help=f"Number of trailing lines to show (default: {DEFAULT_LOG_LINES})",
+    )
+    logs_p.add_argument("-f", "--follow", action="store_true", help="Follow log output")
+
+    stop_p = sub.add_parser("stop", help="Stop a job (or all jobs) by process group")
+    target_group = stop_p.add_mutually_exclusive_group(required=True)
+    target_group.add_argument("name", nargs="?", help="Job name")
+    target_group.add_argument("--all", action="store_true", help="Stop all tracked jobs")
+    stop_p.add_argument(
+        "--timeout",
+        type=float,
+        default=DEFAULT_STOP_TIMEOUT_SECS,
+        help=f"Seconds to wait after SIGTERM before SIGKILL (default: {DEFAULT_STOP_TIMEOUT_SECS:g})",
+    )
+
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    raw = list(sys.argv[1:] if argv is None else argv)
+    cmd_tail: list[str] = []
+    if raw and raw[0] == "start" and "--" in raw:
+        sep = raw.index("--")
+        cmd_tail = raw[sep + 1 :]
+        raw = raw[:sep]
+
+    parser = build_parser()
+    args = parser.parse_args(raw)
+
+    try:
+        if args.command == "start":
+            return cmd_start(args, cmd_tail)
+        if args.command == "publish":
+            return cmd_publish(args)
+        if args.command == "list":
+            return cmd_list(args)
+        if args.command == "logs":
+            return cmd_logs(args)
+        if args.command == "stop":
+            return cmd_stop(args)
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    parser.error(f"unknown command: {args.command}")
+    return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

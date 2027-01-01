@@ -68,7 +68,7 @@ mixins with a v3 workload (e.g. a kit you author on the spec repo's
 ## Mixins
 
 `docker-hub`, `dotnet`, `env-guard`, `gcr`, `gh-aw`, `gh-pr-artifact`,
-`gh-skyline`, `gh-stack`, `ghcr`, `github-cli`, `go`, `herdr`, `mcr`,
+`gh-skyline`, `gh-stack`, `ghcr`, `github-cli`, `go`, `herdr`, `job-runner`, `mcr`,
 `nikcio-openapi-codegen`, `node`, `omnium`, `open-egress`,
 `openapi-ts`, `opencode`, `opencode-anthropic-api`, `opencode-chatgpt`,
 `opencode-copilot`, `opencode-go`, `opencode-google-ai`,

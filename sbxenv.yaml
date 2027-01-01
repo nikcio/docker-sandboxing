@@ -36,6 +36,7 @@ kits:
   # Repo tooling
   - ./mixins-v3/sbx
   - ./mixins-v3/herdr
+  - ./mixins-v3/job-runner
   - ./mixins-v3/omnium
   - ./mixins-v3/nikcio-openapi-codegen
   - ./mixins-v3/openapi-ts
