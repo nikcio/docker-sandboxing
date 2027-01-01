@@ -46,6 +46,8 @@ kits:
   - ./mixins-v3/open-egress
   # Shell
   - ./mixins-v3/zsh
+  # VM ergonomics
+  - ./mixins-v3/vm-ergonomics
 
 workspace:
   path: .
