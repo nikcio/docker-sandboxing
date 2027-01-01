@@ -33,6 +33,8 @@ kits:
   - ./mixins-v3/go
   - ./mixins-v3/dotnet
   - ./mixins-v3/playwright
+  # Virtual desktop (on-demand)
+  - ./mixins-v3/desktop
   # Repo tooling
   - ./mixins-v3/sbx
   - ./mixins-v3/herdr

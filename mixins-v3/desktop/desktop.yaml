@@ -1,0 +1,148 @@
+# syntax=docker/sandbox-kit:3
+schemaVersion: "3"
+kind: mixin
+displayName: Virtual Desktop
+description: Adds an on-demand virtual X11 desktop (Xvnc, Openbox, optional noVNC) and a zero-dependency stdio MCP server for GUI inspection and input.
+
+args:
+  resolution:
+    default: "1440x900"
+    pattern: '^[0-9]{3,5}x[0-9]{3,5}$'
+    description: Default virtual desktop resolution (WIDTHxHEIGHT).
+    buildArg: DESKTOP_RESOLUTION_ARG
+  vncPort:
+    default: "5999"
+    pattern: '^[0-9]{1,5}$'
+    description: TCP port for the TigerVNC server inside the sandbox.
+    buildArg: DESKTOP_VNC_PORT_ARG
+  noVncPort:
+    default: "6080"
+    pattern: '^[0-9]{1,5}$'
+    description: TCP port for websockify/noVNC inside the sandbox.
+    buildArg: DESKTOP_NOVNC_PORT_ARG
+  enableNoVnc:
+    default: "true"
+    pattern: '^(true|false)$'
+    description: Install and start websockify/noVNC for browser-based desktop access.
+    buildArg: DESKTOP_ENABLE_NOVNC_ARG
+  tigervncVersion:
+    default: ""
+    pattern: '^$|^[0-9A-Za-z.+:~-]+$'
+    description: Apt version pin for tigervnc-standalone-server (empty installs latest).
+  openboxVersion:
+    default: ""
+    pattern: '^$|^[0-9A-Za-z.+:~-]+$'
+    description: Apt version pin for openbox (empty installs latest).
+  xdotoolVersion:
+    default: ""
+    pattern: '^$|^[0-9A-Za-z.+:~-]+$'
+    description: Apt version pin for xdotool (empty installs latest).
+  scrotVersion:
+    default: ""
+    pattern: '^$|^[0-9A-Za-z.+:~-]+$'
+    description: Apt version pin for scrot (empty installs latest).
+  novncVersion:
+    default: ""
+    pattern: '^$|^[0-9A-Za-z.+:~-]+$'
+    description: Apt version pin for novnc (empty installs latest).
+
+requires:
+  - apt-get
+
+provides:
+  - desktop
+
+version: "1.0.0"
+
+dockerfile: desktop.dockerfile
+
+capabilities:
+  - type: com.docker.sandbox/network-policy@1
+    config:
+      install:
+        allow:
+          - deb.debian.org:80
+          - deb.debian.org:443
+          - dhi.io:80
+          - dhi.io:443
+          - archive.ubuntu.com:80
+          - archive.ubuntu.com:443
+          - security.ubuntu.com:80
+          - security.ubuntu.com:443
+
+  - type: com.docker.sandbox/port@1
+    optional: true
+    config:
+      name: novnc
+      container: 6080
+      transport: tcp
+      family: ipv4
+
+  - type: com.docker.sandbox/api@1
+    optional: true
+    config:
+      operation: ports.publish
+      approval: none
+
+  - type: com.docker.sandbox/lifecycle@1
+    config:
+      install:
+        - command:
+            - bash
+            - -c
+            - |
+              set -euo pipefail
+              export DEBIAN_FRONTEND=noninteractive
+
+              pkg_spec() {
+                local pkg="$1" ver="$2"
+                if [ -n "$ver" ]; then
+                  printf '%s=%s' "$pkg" "$ver"
+                else
+                  printf '%s' "$pkg"
+                fi
+              }
+
+              pkgs=(
+                "$(pkg_spec tigervnc-standalone-server '${{ kit.args.tigervncVersion }}')"
+                "$(pkg_spec openbox '${{ kit.args.openboxVersion }}')"
+                "$(pkg_spec xdotool '${{ kit.args.xdotoolVersion }}')"
+                "$(pkg_spec scrot '${{ kit.args.scrotVersion }}')"
+                x11-xserver-utils
+                x11-utils
+                dbus-x11
+              )
+
+              if [ '${{ kit.args.enableNoVnc }}' = "true" ]; then
+                pkgs+=(
+                  "$(pkg_spec novnc '${{ kit.args.novncVersion }}')"
+                  websockify
+                )
+              fi
+
+              apt-get update -o Acquire::Retries=3
+              apt-get install -y --no-install-recommends "${pkgs[@]}"
+              rm -rf /var/lib/apt/lists/*
+          user: "0"
+          description: Install TigerVNC, Openbox, X11 utilities, scrot, and optional noVNC/websockify
+
+        - command:
+            - python3
+            - /opt/sbx-desktop/desktop_ctl.py
+            - register-mcp
+          user: "agent"
+          env: [XDG_CONFIG_HOME]
+          description: Idempotently register the desktop stdio MCP server in detected agent configs
+
+  - type: com.docker.sandbox/agent-context@1
+    optional: true
+    config: &agent-context
+      content: |
+        Shells remain headless by default (`DISPLAY` is not set globally).
+        Use headless Playwright for automated web tests; reserve the virtual desktop for headed apps, Electron GUIs, visual checks, or interactive human sign-in.
+        Call the `desktop` MCP server's `screen_info` tool (or run `sbx-desktop start`) to start the virtual desktop on demand.
+        When human login or interaction is needed, share the published noVNC or VNC URL returned by `screen_info` or `sbx-desktop publish`.
+
+  - type: com.docker.sandbox/agent-context@2
+    optional: true
+    config: *agent-context
