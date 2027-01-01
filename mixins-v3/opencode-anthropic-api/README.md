@@ -2,7 +2,7 @@
 
 Anthropic Claude model provider for OpenCode: proxy-managed API key
 (`com.docker.sandbox/credential@1`, `service: anthropic`), the provider
-config merge as a lifecycle startup hook, and the Anthropic egress.
+config merge as a lifecycle install hook, and the Anthropic egress.
 
 Declaration-only: no image content, no build args, nothing to build. The
 credential is required and registered host-side with
@@ -25,9 +25,9 @@ kits:
 ```
 
 Works on its own: the provider config is merged straight into the global
-`~/.config/opencode/opencode.json(c)` (created if missing) at every start,
-so it composes with the `opencode` mixin but also works when opencode was
-installed by any other means.
+`${XDG_CONFIG_HOME:-$HOME/.config}/opencode/opencode.json(c)` (created if
+missing) at sandbox creation, so it composes with the `opencode` mixin
+but also works when opencode was installed by any other means.
 
 ## How it works
 
@@ -35,10 +35,11 @@ installed by any other means.
   `proxyManaged: true`. The sandbox only sees a placeholder; the proxy
   injects the real `x-api-key: <key>` header on requests to
   `api.anthropic.com`.
-- **Provider config.** The startup hook merges
+- **Provider config.** The install hook merges
   `"enabled_providers": ["anthropic"]` into the global
-  `~/.config/opencode/opencode.json(c)` (creating it if missing) at every
-  start. It is idempotent and never touches keys owned by other mixins.
+  `${XDG_CONFIG_HOME:-$HOME/.config}/opencode/opencode.json(c)` (creating
+  it if missing) at sandbox creation. It is idempotent and never touches
+  keys owned by other mixins.
 
 ## Runtime egress
 

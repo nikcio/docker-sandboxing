@@ -1,9 +1,9 @@
 # gh-aw (v3)
 
 Installs the [`gh-aw`](https://github.com/github/gh-aw) GitHub CLI extension
-for GitHub Agentic Workflows and its `agentic-workflows` agent skill into
-the agent home at startup when they are missing. `gh` itself ships with
-the base image — this mixin does not install it.
+for GitHub Agentic Workflows and exposes its `agentic-workflows` agent skill
+via `com.docker.sandbox/agent-skill@1`. Both are baked into the mixin image
+at build time; `gh` itself ships with the base image.
 
 Agentic workflows compile Markdown workflow sources into GitHub Actions
 workflows. They run AI agents in Actions, so review generated workflows
@@ -22,7 +22,7 @@ kits:
 For local development, point `--kit` at the directory instead:
 `sbx run <agent> . --kit ./mixins-v3/gh-aw`.
 
-## Arguments
+## Build arguments
 
 | Argument | Default | Description |
 | -------- | ------- | ----------- |
@@ -36,24 +36,28 @@ For local development, point `--kit` at the directory instead:
   the real header on requests to the GitHub domains. The mixin declares no
   credential of its own because composition rejects two artifacts defining
   the same service.
-- **Startup hook.** Runs as the agent user on every boot, checks whether
-  the extension is installed and whether the skill exists at user scope
-  for universal or OpenCode, and runs
-  `gh extension install github/gh-aw` and
-  `gh skill install github/gh-aw .github/skills/agentic-workflows/SKILL.md
-  --allow-hidden-dirs --agent universal --scope user` when they are missing
-  (pinning both with `--pin` when `ghAwVersion` is not `latest`). Existing
-  installations are left untouched, preserving user-installed or upgraded
-  copies. Failures log a warning instead of blocking the sandbox start.
-- **Usage.** Once installed, verify with `gh aw version`, initialize a repo
-  with `gh aw init`, create workflows with `gh aw new <name>`, and compile
-  them with `gh aw compile`. The agent skill routes workflow authoring and
+- **Image build.** `gh-aw.dockerfile` resolves `ghAwVersion` (`latest` via
+  the GitHub releases redirect) and stages the multi-arch binary and
+  `manifest.yml` under `/opt/gh-extensions/gh-aw`, plus the matching tag's
+  `.github/skills/agentic-workflows` directory under
+  `/usr/share/sbx-skills/agentic-workflows`.
+- **Agent skill.** Declares `com.docker.sandbox/agent-skill@1` (`optional:
+  true`) pointing at `/usr/share/sbx-skills/agentic-workflows` so
+  compatible runtimes attach the skill natively without a startup download.
+- **Install hook.** Copies `/opt/gh-extensions/gh-aw` into
+  `${XDG_DATA_HOME:-$HOME/.local/share}/gh/extensions/gh-aw` at sandbox
+  creation (updating `manifest.yml`'s `path:` when the data dir differs
+  from `/home/agent/.local/share`), with zero network calls and before the
+  agent launches. Existing installations are left untouched.
+- **Usage.** Verify with `gh aw version`, initialize a repo with
+  `gh aw init`, create workflows with `gh aw new <name>`, and compile them
+  with `gh aw compile`. The agent skill routes workflow authoring and
   debugging requests and loads its guides from `github/gh-aw`.
 
 ## Runtime egress
 
 | Domain | Why |
 | ------ | --- |
-| `github.com`, `*.github.com` | `gh` API calls, extension/skill installs, workflow and action resolution |
+| `github.com`, `*.github.com` | `gh` API calls, workflow and action resolution |
 | `*.githubusercontent.com` | Raw skill guides, release binaries, and assets |
 | `github.github.com` | GitHub Agentic Workflows documentation |

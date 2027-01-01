@@ -15,52 +15,50 @@ args:
     default: "latest"
     pattern: '^(latest|v?[0-9]+(\.[0-9]+)*)$'
     description: gh-stack extension version (`latest` or a release with an optional leading `v`).
+    buildArg: GH_STACK_VERSION_ARG
 
 version: "1.0.0"
 
+dockerfile: gh-stack.dockerfile
+
 capabilities:
+  - type: com.docker.sandbox/agent-skill@1
+    optional: true
+    config:
+      path: /usr/share/sbx-skills/gh-stack
+
   - type: com.docker.sandbox/lifecycle@1
     config:
-      startup:
+      install:
         - command: |
-            if ! command -v gh >/dev/null 2>&1; then
-              echo "gh not available; skipping gh-stack installation" >&2
+            set -eu
+            data_dir="${XDG_DATA_HOME:-$HOME/.local/share}"
+            parent="$data_dir/gh/extensions"
+            dest="$parent/gh-stack"
+            if [ -e "$dest" ] || [ -L "$dest" ]; then
               exit 0
             fi
-            version='${{ kit.args.ghStackVersion }}'
-            pin=""
-            case "$version" in
-              ""|latest) ;;
-              v*) pin="$version" ;;
-              *) pin="v$version" ;;
-            esac
-            if ! gh extension list 2>/dev/null | grep -q 'github/gh-stack'; then
-              if [ -n "$pin" ]; then
-                gh extension install github/gh-stack --pin "$pin" ||
-                  echo "WARNING [gh-stack]: could not install the extension" >&2
-              else
-                gh extension install github/gh-stack ||
-                  echo "WARNING [gh-stack]: could not install the extension" >&2
-              fi
+            mkdir -p "$parent"
+            tmp="$(mktemp -d "$parent/.gh-stack.XXXXXX")"
+            trap 'rm -rf "$tmp"' EXIT
+            cp /opt/gh-extensions/gh-stack/gh-stack "$tmp/gh-stack"
+            chmod 0755 "$tmp/gh-stack"
+            if [ "$data_dir" = "/home/agent/.local/share" ]; then
+              cp /opt/gh-extensions/gh-stack/manifest.yml "$tmp/manifest.yml"
+            else
+              {
+                grep -v '^path:' /opt/gh-extensions/gh-stack/manifest.yml
+                printf 'path: %s\n' "$dest/gh-stack"
+              } > "$tmp/manifest.yml"
             fi
-            # Scope the check to user-level universal/OpenCode installs:
-            # unfiltered list output also includes other agent hosts and
-            # project-scope copies, which would hide the missing skill.
-            if ! gh skill list --agent universal --scope user 2>/dev/null | grep -q 'github/gh-stack' &&
-               ! gh skill list --agent opencode --scope user 2>/dev/null | grep -q 'github/gh-stack'; then
-              if [ -n "$pin" ]; then
-                gh skill install github/gh-stack gh-stack --agent universal --scope user --pin "$pin" ||
-                  echo "WARNING [gh-stack]: could not install the agent skill" >&2
-              else
-                gh skill install github/gh-stack gh-stack --agent universal --scope user ||
-                  echo "WARNING [gh-stack]: could not install the agent skill" >&2
-              fi
-            fi
+            chmod 0644 "$tmp/manifest.yml"
+            mv "$tmp" "$dest"
+            trap - EXIT
           user: "agent"
-          env: [GH_TOKEN, GITHUB_TOKEN]
+          env: [XDG_DATA_HOME]
           description: >
-            Install the gh-stack stacked PR extension and agent skill with
-            gh when they are not already installed
+            Install the baked gh-stack stacked PR extension into the agent's
+            gh extensions directory when it is not already installed
 
   - type: com.docker.sandbox/network-policy@1
     config:
