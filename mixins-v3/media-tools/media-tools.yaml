@@ -1,0 +1,38 @@
+# syntax=docker/sandbox-kit:3
+schemaVersion: "3"
+kind: mixin
+displayName: Media tools (ffmpeg & ImageMagick)
+description: Adds ffmpeg, ffprobe, and ImageMagick 7 (magick, identify).
+
+args:
+  ffmpegVersion:
+    default: ""
+    pattern: '^$|^[0-9][0-9A-Za-z.+~:-]*$'
+    description: ffmpeg apt package version (empty installs the latest).
+    buildArg: FFMPEG_VERSION_ARG
+  imagemagickVersion:
+    default: ""
+    pattern: '^$|^[0-9][0-9A-Za-z.+~:-]*$'
+    description: imagemagick apt package version (empty installs the latest).
+    buildArg: IMAGEMAGICK_VERSION_ARG
+
+# The installs resolve the latest apt packages at build, so exact versions are
+# not knowable ahead of the build: provide the mixin capability unversioned.
+provides:
+  - media-tools
+
+version: "1.0.0"
+
+dockerfile: media-tools.dockerfile
+
+capabilities:
+  - type: com.docker.sandbox/agent-context@1
+    optional: true
+    config: &agent-context
+      content: |
+        - Media CLI tools are preinstalled at `/usr/local/bin`: `ffmpeg`, `ffprobe`, `magick`, and `identify` (ImageMagick 7).
+        - Coder modules and shared libraries are bundled under `/usr/lib/*/ImageMagick-7*` and `/opt/media-tools/lib` via `RUNPATH`; no `LD_LIBRARY_PATH` changes are required.
+
+  - type: com.docker.sandbox/agent-context@2
+    optional: true
+    config: *agent-context

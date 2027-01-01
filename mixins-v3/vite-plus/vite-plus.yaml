@@ -1,0 +1,56 @@
+# syntax=docker/sandbox-kit:3
+schemaVersion: "3"
+kind: mixin
+displayName: Vite+
+description: Adds the Vite+ (vp, vpx, vpr) unified frontend toolchain CLI.
+
+args:
+  vitePlusVersion:
+    default: "latest"
+    pattern: '^(latest|v?[0-9]+(\.[0-9]+)*)$'
+    description: Vite+ release (`latest` or a version with an optional leading `v`).
+    buildArg: VITE_PLUS_VERSION_ARG
+
+# The install resolves the pinned version (default `latest`) at build, so
+# the exact version is not knowable ahead of the build: provides the
+# primary tool unversioned and lets the descriptor's version fallback
+# answer version-constrained requires (SPEC-v3 5.2: an unversioned provide
+# only matches unconstrained requires).
+provides:
+  - vite-plus
+
+version: "1.0.0"
+
+dockerfile: vite-plus.dockerfile
+
+capabilities:
+  - type: com.docker.sandbox/network-policy@1
+    config:
+      runtime:
+        allow:
+          # npm registry (project dependencies and Vite+ packages)
+          - registry.npmjs.org:443
+          - "*.npmjs.org:443"
+
+          # Vite+ docs, installer, and version metadata
+          - viteplus.dev:443
+          - vite.plus:443
+
+          # On-demand Node.js runtime downloads when no system node is present (e.g. vpr)
+          - nodejs.org:443
+
+          # GitHub-hosted packages and release downloads
+          - github.com:443
+          - objects.githubusercontent.com:443
+
+  - type: com.docker.sandbox/agent-context@1
+    optional: true
+    config: &agent-context
+      content: |
+        - Vite+ (`vp`, `vpx`, `vpr`) is preinstalled at `/usr/local/bin` with `VP_HOME=/opt/vite-plus`.
+        - Vite+'s `node`/`npm`/`pnpm`/`yarn`/`bun` shims under `/opt/vite-plus/bin` and `/opt/vite-plus/fallback-bin` are not added to `PATH`, so dedicated `node` and `bun` mixins take precedence.
+        - Source `/opt/vite-plus/env` only when you need `vp env use` shell switching.
+
+  - type: com.docker.sandbox/agent-context@2
+    optional: true
+    config: *agent-context
