@@ -62,6 +62,7 @@ Leave the argument out to use the mixin's default (most mixins require a non-emp
 | `ghcr` | GitHub Container Registry egress for the in-sandbox Docker engine |
 | `mcr` | Microsoft Container Registry egress for the in-sandbox Docker engine |
 | `playwright` | Playwright + the Chromium headless shell (smallest download), baked into the mixin image at build |
+| `cdp-browser` | Persistent Chromium exposed over CDP (`127.0.0.1:9222`) via `sbx-cdp-browser` with its profile on a `volume@1` mount; requires `playwright` |
 | `sbx` | The `sbx` CLI inside the sandbox for kit authoring (validate/inspect/pack), baked into the mixin image at build |
 | `zsh` | zsh + Oh My Zsh for the agent user (login shell set to zsh), baked into the mixin image at build |
 | `herdr` | The [Herdr](https://herdr.dev) CLI, the agent runtime: a background server that owns the agents' terminals, so agents keep working when you detach and can be resumed from any machine; baked into the mixin image at build |

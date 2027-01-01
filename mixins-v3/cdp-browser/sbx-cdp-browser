@@ -1,0 +1,734 @@
+#!/usr/bin/env python3
+"""Manage a persistent Chromium instance exposed over CDP on 127.0.0.1."""
+
+from __future__ import annotations
+
+import argparse
+from datetime import datetime, timezone
+import glob
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+from typing import Any
+import urllib.error
+import urllib.request
+
+DEFAULT_PORT = 9222
+DEFAULT_PROFILE_DIR = "/home/agent/.cache/cdp-browser/profile"
+DEFAULT_STATE_DIR = "/tmp/sbx-cdp-browser"
+DEFAULT_START_TIMEOUT = 15.0
+DEFAULT_STOP_TIMEOUT = 10.0
+DEFAULT_KILL_WAIT = 2.0
+DEFAULT_PROBE_TIMEOUT = 1.0
+DEFAULT_POLL_INTERVAL = 0.15
+LOG_TAIL_BYTES = 4096
+LOG_TAIL_LINES = 40
+
+FULL_SYSTEM_BINARIES = (
+    "chromium",
+    "chromium-browser",
+    "google-chrome-stable",
+    "google-chrome",
+)
+HEADLESS_SHELL_SYSTEM_BINARIES = ("chrome-headless-shell",)
+
+_REVISION_RE = re.compile(r"chromium(?:_headless_shell)?-(\d+)")
+
+
+class CdpBrowserError(RuntimeError):
+    """Raised when the browser cannot be discovered, started, or stopped."""
+
+
+def _is_truthy(value: str | None) -> bool:
+    if value is None:
+        return False
+    return value.strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _parse_port(value: str | int | None) -> int:
+    if value is None:
+        return DEFAULT_PORT
+    raw = str(value).strip()
+    try:
+        port = int(raw)
+    except ValueError as exc:
+        raise CdpBrowserError(f"invalid CDP port: {value!r}") from exc
+    if not (1 <= port <= 65535):
+        raise CdpBrowserError(f"CDP port must be between 1 and 65535, got {port}")
+    return port
+
+
+def _resolve_port(cli_port: int | None) -> int:
+    if cli_port is not None:
+        return _parse_port(cli_port)
+    env_port = os.environ.get("SBX_CDP_PORT")
+    if env_port is not None and env_port.strip() != "":
+        return _parse_port(env_port)
+    return DEFAULT_PORT
+
+
+def _profile_dir() -> Path:
+    raw = os.environ.get("SBX_CDP_PROFILE_DIR")
+    return Path(raw if raw else DEFAULT_PROFILE_DIR)
+
+
+def _state_dir() -> Path:
+    raw = os.environ.get("SBX_CDP_STATE_DIR")
+    return Path(raw if raw else DEFAULT_STATE_DIR)
+
+
+def _state_paths(state_dir: Path, port: int) -> tuple[Path, Path]:
+    return (
+        state_dir / f"browser-{port}.json",
+        state_dir / f"browser-{port}.log",
+    )
+
+
+def _revision_key(path: str) -> tuple[int, str]:
+    match = _REVISION_RE.search(path)
+    return (int(match.group(1)) if match else -1, path)
+
+
+def _is_executable_file(path: str) -> bool:
+    return os.path.isfile(path) and os.access(path, os.X_OK)
+
+
+def _playwright_roots() -> list[Path]:
+    env_path = os.environ.get("PLAYWRIGHT_BROWSERS_PATH", "").strip()
+    candidates: list[Path] = []
+    # Playwright treats PLAYWRIGHT_BROWSERS_PATH=0 as package-local storage,
+    # not a directory path named "0".
+    if env_path and env_path != "0":
+        candidates.append(Path(env_path))
+    else:
+        candidates.append(Path("/opt/ms-playwright"))
+    candidates.append(Path.home() / ".cache" / "ms-playwright")
+
+    seen: set[str] = set()
+    unique: list[Path] = []
+    for root in candidates:
+        key = str(root)
+        if key not in seen:
+            seen.add(key)
+            unique.append(root)
+    return unique
+
+
+def _first_matching_executable(patterns: list[str]) -> str | None:
+    matches: list[str] = []
+    for pattern in patterns:
+        matches.extend(glob.glob(pattern))
+    executables = [p for p in dict.fromkeys(matches) if _is_executable_file(p)]
+    if not executables:
+        return None
+    executables.sort(key=_revision_key, reverse=True)
+    return executables[0]
+
+
+def locate_browser(headed: bool = False) -> tuple[str, str]:
+    """Return ``(executable_path, kind)`` preferring full Chromium.
+
+    ``kind`` is ``"chromium"`` for full Chromium or ``"chrome-headless-shell"``
+    for the headless shell fallback.
+    """
+    roots = _playwright_roots()
+
+    full_patterns = [str(root / "chromium-*" / "chrome-linux*" / "chrome") for root in roots]
+    full_pw = _first_matching_executable(full_patterns)
+    if full_pw:
+        return full_pw, "chromium"
+
+    for name in FULL_SYSTEM_BINARIES:
+        found = shutil.which(name)
+        if found and _is_executable_file(found):
+            return found, "chromium"
+
+    shell_patterns: list[str] = []
+    for root in roots:
+        shell_patterns.append(
+            str(root / "chromium_headless_shell-*" / "chrome-headless-shell-linux*" / "chrome-headless-shell")
+        )
+        shell_patterns.append(str(root / "chromium_headless_shell-*" / "*" / "chrome-headless-shell"))
+        shell_patterns.append(str(root / "chromium_headless_shell-*" / "chrome-headless-shell"))
+    shell_pw = _first_matching_executable(shell_patterns)
+
+    shell_sys: str | None = None
+    for name in HEADLESS_SHELL_SYSTEM_BINARIES:
+        found = shutil.which(name)
+        if found and _is_executable_file(found):
+            shell_sys = found
+            break
+
+    shell_found = shell_pw or shell_sys
+    if headed:
+        if shell_found:
+            raise CdpBrowserError(
+                "headed mode requires full Chromium, but only chrome-headless-shell is installed "
+                f"({shell_found}); install full Chromium before running with --headed"
+            )
+        raise CdpBrowserError(
+            "headed mode requires full Chromium, but no Chromium executable was found "
+            f"(checked {', '.join(str(r) for r in roots)} and PATH)"
+        )
+
+    if shell_found:
+        return shell_found, "chrome-headless-shell"
+
+    raise CdpBrowserError(
+        "no Chromium or chrome-headless-shell executable found "
+        f"(checked {', '.join(str(r) for r in roots)} and PATH)"
+    )
+
+
+def build_launch_command(
+    binary: str,
+    kind: str,
+    port: int,
+    profile_dir: Path,
+    *,
+    headed: bool = False,
+    no_sandbox: bool = False,
+) -> list[str]:
+    cmd = [
+        binary,
+        f"--user-data-dir={profile_dir}",
+        "--remote-debugging-address=127.0.0.1",
+        f"--remote-debugging-port={port}",
+        "--no-first-run",
+        "--no-default-browser-check",
+        "--password-store=basic",
+        "--disable-background-networking",
+    ]
+    if not headed and kind == "chromium":
+        cmd.append("--headless=new")
+    if no_sandbox:
+        cmd.append("--no-sandbox")
+    return cmd
+
+
+def probe_cdp(port: int, timeout: float = DEFAULT_PROBE_TIMEOUT) -> dict[str, Any] | None:
+    url = f"http://127.0.0.1:{port}/json/version"
+    # Bypass HTTP(S)_PROXY so sandbox egress proxies never intercept localhost CDP probes.
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    try:
+        with opener.open(url, timeout=timeout) as resp:
+            if resp.status != 200:
+                return None
+            raw = resp.read().decode("utf-8", errors="replace")
+    except (urllib.error.URLError, OSError, TimeoutError, ValueError):
+        return None
+    try:
+        data = json.loads(raw)
+    except json.JSONDecodeError:
+        return None
+    if not isinstance(data, dict):
+        return None
+    ws_url = data.get("webSocketDebuggerUrl")
+    if not isinstance(ws_url, str) or not ws_url.strip():
+        return None
+    if not (ws_url.startswith("ws://") or ws_url.startswith("wss://")):
+        return None
+    return data
+
+
+def _read_metadata(pidfile: Path) -> dict[str, Any] | None:
+    try:
+        raw = pidfile.read_text(encoding="utf-8")
+    except OSError:
+        return None
+    try:
+        data = json.loads(raw)
+    except json.JSONDecodeError:
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def _write_metadata(pidfile: Path, metadata: dict[str, Any]) -> None:
+    pidfile.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(
+        prefix=f".{pidfile.name}.",
+        dir=str(pidfile.parent),
+    )
+    try:
+        os.chmod(tmp_name, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            json.dump(metadata, fh, indent=2, sort_keys=True)
+            fh.write("\n")
+        os.replace(tmp_name, pidfile)
+    except BaseException:
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
+        raise
+
+
+def _remove_pidfile(pidfile: Path) -> None:
+    try:
+        pidfile.unlink()
+    except FileNotFoundError:
+        pass
+
+
+def _is_zombie(pid: int) -> bool:
+    try:
+        stat = Path(f"/proc/{pid}/stat").read_text(encoding="utf-8")
+    except OSError:
+        return False
+    # comm may contain spaces or parentheses, so parse starting after the last ')'.
+    end = stat.rfind(")")
+    if end == -1 or end + 2 >= len(stat):
+        return False
+    return stat[end + 2] == "Z"
+
+
+def _pid_alive(pid: int) -> bool:
+    if pid <= 0:
+        return False
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return not _is_zombie(pid)
+
+
+def _pgid_alive(pgid: int) -> bool:
+    if pgid <= 1:
+        return False
+    proc_dir = Path("/proc")
+    if proc_dir.is_dir():
+        for entry in proc_dir.iterdir():
+            if not entry.name.isdigit():
+                continue
+            try:
+                stat = (entry / "stat").read_text(encoding="utf-8")
+            except OSError:
+                continue
+            end = stat.rfind(")")
+            if end == -1:
+                continue
+            fields = stat[end + 2 :].split()
+            if len(fields) < 3:
+                continue
+            if fields[0] == "Z":
+                continue
+            try:
+                if int(fields[2]) == pgid:
+                    return True
+            except ValueError:
+                continue
+        return False
+
+    try:
+        os.killpg(pgid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+def _pgid_matches_metadata(pgid: int, metadata: dict[str, Any]) -> bool:
+    """Guard against signaling an unrelated process group after PID reuse."""
+    proc_dir = Path("/proc")
+    if not proc_dir.is_dir():
+        return True
+
+    port = metadata.get("port")
+    profile_dir = metadata.get("profile_dir")
+    binary = metadata.get("binary")
+    tokens: list[str] = []
+    if port is not None:
+        tokens.append(f"--remote-debugging-port={port}")
+    if isinstance(profile_dir, str) and profile_dir:
+        tokens.append(f"--user-data-dir={profile_dir}")
+    if isinstance(binary, str) and binary:
+        tokens.append(os.path.basename(binary))
+
+    saw_member = False
+    for entry in proc_dir.iterdir():
+        if not entry.name.isdigit():
+            continue
+        try:
+            stat = (entry / "stat").read_text(encoding="utf-8")
+        except OSError:
+            continue
+        end = stat.rfind(")")
+        if end == -1:
+            continue
+        fields = stat[end + 2 :].split()
+        if len(fields) < 3 or fields[0] == "Z":
+            continue
+        try:
+            if int(fields[2]) != pgid:
+                continue
+        except ValueError:
+            continue
+        saw_member = True
+        try:
+            cmdline = (entry / "cmdline").read_bytes().decode("utf-8", errors="replace")
+        except OSError:
+            continue
+        if not cmdline:
+            continue
+        if not tokens:
+            return True
+        if any(token in cmdline for token in tokens):
+            return True
+
+    return not saw_member
+
+
+def _read_log_tail(log_path: Path) -> str:
+    try:
+        size = log_path.stat().st_size
+        with log_path.open("rb") as fh:
+            if size > LOG_TAIL_BYTES:
+                fh.seek(-LOG_TAIL_BYTES, os.SEEK_END)
+            data = fh.read()
+    except OSError:
+        return ""
+    lines = data.decode("utf-8", errors="replace").splitlines()
+    return "\n".join(lines[-LOG_TAIL_LINES:]).strip()
+
+
+def _terminate_pgid(pgid: int, timeout: float = DEFAULT_STOP_TIMEOUT) -> bool:
+    """Stop a process group with SIGTERM then SIGKILL; return True if exited."""
+    if pgid <= 1:
+        return True
+    try:
+        os.killpg(pgid, signal.SIGTERM)
+    except ProcessLookupError:
+        return True
+
+    deadline = time.monotonic() + max(0.0, timeout)
+    while time.monotonic() < deadline:
+        if not _pgid_alive(pgid):
+            return True
+        time.sleep(DEFAULT_POLL_INTERVAL)
+
+    if not _pgid_alive(pgid):
+        return True
+
+    try:
+        os.killpg(pgid, signal.SIGKILL)
+    except ProcessLookupError:
+        return True
+
+    kill_deadline = time.monotonic() + DEFAULT_KILL_WAIT
+    while time.monotonic() < kill_deadline:
+        if not _pgid_alive(pgid):
+            return True
+        time.sleep(0.05)
+    return not _pgid_alive(pgid)
+
+
+def _ensure_private_dir(path: Path) -> None:
+    path.mkdir(mode=0o700, parents=True, exist_ok=True)
+
+
+def _open_log_file(log_path: Path) -> Any:
+    fd = os.open(
+        log_path,
+        os.O_WRONLY | os.O_CREAT | os.O_TRUNC,
+        0o600,
+    )
+    return os.fdopen(fd, "wb")
+
+
+def cmd_start(
+    port: int,
+    *,
+    headed: bool = False,
+    no_sandbox: bool = False,
+    start_timeout: float = DEFAULT_START_TIMEOUT,
+) -> int:
+    existing = probe_cdp(port)
+    if existing is not None:
+        print(existing["webSocketDebuggerUrl"])
+        return 0
+
+    if headed and not os.environ.get("DISPLAY", "").strip():
+        raise CdpBrowserError(
+            "headed mode requires a display server (DISPLAY is unset) and full Chromium; "
+            "omit --headed for headless mode or start a display server first"
+        )
+
+    binary, kind = locate_browser(headed=headed)
+    profile_dir = _profile_dir()
+    state_dir = _state_dir()
+    pidfile, log_path = _state_paths(state_dir, port)
+
+    _ensure_private_dir(profile_dir)
+    _ensure_private_dir(state_dir)
+
+    stale = _read_metadata(pidfile)
+    if stale is not None:
+        stale_pgid = stale.get("pgid")
+        if not isinstance(stale_pgid, int) or not _pgid_alive(stale_pgid):
+            _remove_pidfile(pidfile)
+
+    cmd = build_launch_command(
+        binary,
+        kind,
+        port,
+        profile_dir,
+        headed=headed,
+        no_sandbox=no_sandbox,
+    )
+
+    log_fh = _open_log_file(log_path)
+    try:
+        proc = subprocess.Popen(
+            cmd,
+            stdin=subprocess.DEVNULL,
+            stdout=log_fh,
+            stderr=subprocess.STDOUT,
+            start_new_session=True,
+            close_fds=True,
+        )
+    finally:
+        log_fh.close()
+
+    try:
+        pgid = os.getpgid(proc.pid)
+    except ProcessLookupError:
+        pgid = proc.pid
+
+    metadata = {
+        "pid": proc.pid,
+        "pgid": pgid,
+        "port": port,
+        "binary": binary,
+        "kind": kind,
+        "headed": headed,
+        "no_sandbox": no_sandbox,
+        "profile_dir": str(profile_dir),
+        "log_path": str(log_path),
+        "started_at": datetime.now(timezone.utc).isoformat(),
+    }
+    _write_metadata(pidfile, metadata)
+
+    deadline = time.monotonic() + start_timeout
+    while time.monotonic() < deadline:
+        exit_code = proc.poll()
+        if exit_code is not None:
+            _remove_pidfile(pidfile)
+            tail = _read_log_tail(log_path)
+            msg = f"browser exited early with code {exit_code} ({binary})"
+            if tail:
+                msg = f"{msg}\n{tail}"
+            raise CdpBrowserError(msg)
+
+        info = probe_cdp(port)
+        if info is not None:
+            print(info["webSocketDebuggerUrl"])
+            return 0
+
+        time.sleep(DEFAULT_POLL_INTERVAL)
+
+    _terminate_pgid(pgid, timeout=2.0)
+    _remove_pidfile(pidfile)
+    tail = _read_log_tail(log_path)
+    msg = f"timed out after {start_timeout:g}s waiting for CDP endpoint on http://127.0.0.1:{port}/json/version"
+    if tail:
+        msg = f"{msg}\n{tail}"
+    raise CdpBrowserError(msg)
+
+
+def cmd_stop(port: int, *, timeout: float = DEFAULT_STOP_TIMEOUT) -> int:
+    if timeout < 0:
+        raise CdpBrowserError(f"stop timeout must be non-negative, got {timeout}")
+
+    state_dir = _state_dir()
+    pidfile, _ = _state_paths(state_dir, port)
+    metadata = _read_metadata(pidfile)
+
+    if metadata is None:
+        if probe_cdp(port) is not None:
+            raise CdpBrowserError(
+                f"a CDP endpoint is responding on port {port}, but no pidfile exists at {pidfile}"
+            )
+        return 0
+
+    pgid = metadata.get("pgid")
+    if not isinstance(pgid, int) or pgid <= 1:
+        _remove_pidfile(pidfile)
+        raise CdpBrowserError(f"invalid pgid in {pidfile}: {pgid!r}")
+
+    if not _pgid_alive(pgid):
+        _remove_pidfile(pidfile)
+        return 0
+
+    if not _pgid_matches_metadata(pgid, metadata):
+        _remove_pidfile(pidfile)
+        raise CdpBrowserError(
+            f"refusing to signal process group {pgid}: it no longer matches metadata in {pidfile}"
+        )
+
+    stopped = _terminate_pgid(pgid, timeout=timeout)
+    if not stopped:
+        raise CdpBrowserError(f"process group {pgid} did not exit after SIGKILL")
+    _remove_pidfile(pidfile)
+    return 0
+
+
+def cmd_status(port: int, *, as_json: bool = False) -> int:
+    state_dir = _state_dir()
+    pidfile, default_log_path = _state_paths(state_dir, port)
+    metadata = _read_metadata(pidfile)
+    cdp = probe_cdp(port)
+
+    pid = metadata.get("pid") if metadata else None
+    pgid = metadata.get("pgid") if metadata else None
+    alive = False
+    if isinstance(pgid, int) and pgid > 1:
+        alive = _pgid_alive(pgid) and _pgid_matches_metadata(pgid, metadata or {})
+
+    running = cdp is not None
+    stale_pidfile = metadata is not None and not alive and not running
+
+    payload: dict[str, Any] = {
+        "running": running,
+        "managed": metadata is not None and alive,
+        "port": port,
+        "url": f"http://127.0.0.1:{port}",
+        "ws_url": cdp.get("webSocketDebuggerUrl") if cdp else None,
+        "browser": cdp.get("Browser") if cdp else None,
+        "pid": pid if alive else None,
+        "pgid": pgid if alive else None,
+        "binary": metadata.get("binary") if metadata else None,
+        "kind": metadata.get("kind") if metadata else None,
+        "headed": metadata.get("headed") if metadata else None,
+        "profile_dir": metadata.get("profile_dir") if metadata else str(_profile_dir()),
+        "log_path": metadata.get("log_path") if metadata else str(default_log_path),
+        "pidfile": str(pidfile) if metadata is not None else None,
+        "stale_pidfile": stale_pidfile,
+    }
+
+    if as_json:
+        print(json.dumps(payload, indent=2))
+    elif running:
+        details = [f"port {port}"]
+        if alive and isinstance(pid, int):
+            details.append(f"pid {pid}")
+        if metadata and metadata.get("kind"):
+            details.append(f"kind {metadata['kind']}")
+        if metadata and metadata.get("headed"):
+            details.append("headed")
+        print(f"running ({', '.join(details)}) {payload['ws_url']}")
+    elif alive and isinstance(pid, int):
+        print(f"starting (port {port}, pid {pid}, CDP not ready)")
+    elif stale_pidfile:
+        print(f"stopped (port {port}, stale pidfile at {pidfile})")
+    else:
+        print(f"stopped (port {port})")
+
+    return 0 if running else 1
+
+
+def cmd_ws_url(port: int) -> int:
+    info = probe_cdp(port)
+    if info is None:
+        raise CdpBrowserError(f"no CDP endpoint responding on http://127.0.0.1:{port}/json/version")
+    print(info["webSocketDebuggerUrl"])
+    return 0
+
+
+def cmd_restart(
+    port: int,
+    *,
+    headed: bool = False,
+    no_sandbox: bool = False,
+    stop_timeout: float = DEFAULT_STOP_TIMEOUT,
+    start_timeout: float = DEFAULT_START_TIMEOUT,
+) -> int:
+    rc = cmd_stop(port, timeout=stop_timeout)
+    if rc != 0:
+        return rc
+    return cmd_start(
+        port,
+        headed=headed,
+        no_sandbox=no_sandbox,
+        start_timeout=start_timeout,
+    )
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="sbx-cdp-browser",
+        description="Manage a persistent Chromium instance exposed over CDP.",
+    )
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    start_p = sub.add_parser("start", help="Start the browser if not already listening.")
+    start_p.add_argument("--port", type=int, default=None, help="CDP port (default: SBX_CDP_PORT or 9222).")
+    start_p.add_argument("--headed", action="store_true", help="Launch full Chromium with a visible window (requires DISPLAY).")
+    start_p.add_argument("--no-sandbox", action="store_true", help="Pass --no-sandbox to Chromium.")
+
+    stop_p = sub.add_parser("stop", help="Stop the managed browser cleanly.")
+    stop_p.add_argument("--port", type=int, default=None, help="CDP port (default: SBX_CDP_PORT or 9222).")
+    stop_p.add_argument(
+        "--timeout",
+        type=float,
+        default=DEFAULT_STOP_TIMEOUT,
+        help=f"Seconds to wait after SIGTERM before SIGKILL (default: {DEFAULT_STOP_TIMEOUT:g}).",
+    )
+
+    status_p = sub.add_parser("status", help="Show browser status.")
+    status_p.add_argument("--port", type=int, default=None, help="CDP port (default: SBX_CDP_PORT or 9222).")
+    status_p.add_argument("--json", action="store_true", help="Emit JSON output.")
+
+    ws_p = sub.add_parser("ws-url", help="Print the CDP webSocketDebuggerUrl.")
+    ws_p.add_argument("--port", type=int, default=None, help="CDP port (default: SBX_CDP_PORT or 9222).")
+
+    restart_p = sub.add_parser("restart", help="Stop and restart the browser.")
+    restart_p.add_argument("--port", type=int, default=None, help="CDP port (default: SBX_CDP_PORT or 9222).")
+    restart_p.add_argument("--headed", action="store_true", help="Launch full Chromium with a visible window (requires DISPLAY).")
+    restart_p.add_argument("--no-sandbox", action="store_true", help="Pass --no-sandbox to Chromium.")
+
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    try:
+        port = _resolve_port(args.port)
+        env_no_sandbox = _is_truthy(os.environ.get("SBX_CDP_NO_SANDBOX"))
+        if args.command == "start":
+            return cmd_start(
+                port,
+                headed=args.headed,
+                no_sandbox=args.no_sandbox or env_no_sandbox,
+            )
+        if args.command == "stop":
+            return cmd_stop(port, timeout=args.timeout)
+        if args.command == "status":
+            return cmd_status(port, as_json=args.json)
+        if args.command == "ws-url":
+            return cmd_ws_url(port)
+        if args.command == "restart":
+            return cmd_restart(
+                port,
+                headed=args.headed,
+                no_sandbox=args.no_sandbox or env_no_sandbox,
+            )
+        parser.error(f"unknown command: {args.command}")
+    except CdpBrowserError as exc:
+        print(f"sbx-cdp-browser: {exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

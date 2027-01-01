@@ -33,6 +33,7 @@ kits:
   - ./mixins-v3/go
   - ./mixins-v3/dotnet
   - ./mixins-v3/playwright
+  - ./mixins-v3/cdp-browser
   # Repo tooling
   - ./mixins-v3/sbx
   - ./mixins-v3/herdr
