@@ -1,0 +1,35 @@
+# syntax=docker/sandbox-kit:3
+schemaVersion: "3"
+kind: mixin
+displayName: Job runner
+description: Adds sbx-job for detached dev servers with process-group cleanup and automatic port publishing.
+
+provides:
+  - job-runner
+
+version: "1.0.0"
+
+dockerfile: job-runner.dockerfile
+
+capabilities:
+  - type: com.docker.sandbox/api@1
+    optional: true
+    description: Publish sandbox ports to the host automatically when starting services with sbx-job.
+    config:
+      operation: ports.publish
+      approval: none
+
+  - type: com.docker.sandbox/agent-context@1
+    optional: true
+    config: &agent-context
+      content: |
+        Use `sbx-job` for background dev servers and watchers instead of `nohup` or trailing `&`:
+        - Start: `sbx-job start --name <name> --port <port> -- <command...>` (waits for the port and publishes it to the host when supported).
+        - Bind dev servers to `0.0.0.0` (or `::`), not `127.0.0.1` / `localhost`, so host port forwarding can reach them.
+        - Inspect: `sbx-job list`, `sbx-job logs <name> [-n <lines>] [-f]`.
+        - Publish later: `sbx-job publish <name-or-port>`.
+        - Stop cleanly (kills the full process group): `sbx-job stop <name>` or `sbx-job stop --all`.
+
+  - type: com.docker.sandbox/agent-context@2
+    optional: true
+    config: *agent-context
