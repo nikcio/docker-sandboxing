@@ -1,0 +1,51 @@
+# syntax=docker/sandbox-kit:3
+schemaVersion: "3"
+kind: mixin
+displayName: Bun
+description: Adds the Bun JavaScript/TypeScript runtime and package manager.
+
+args:
+  bunVersion:
+    default: "latest"
+    pattern: '^(latest|[0-9]+(\.[0-9]+){0,2})$'
+    description: Bun image tag (`latest`, `1`, `1.5`, or `1.5.0`).
+    buildArg: BUN_VERSION_ARG
+
+# The install resolves the pinned tag (default `latest`) at build, so the
+# exact version is not knowable ahead of the build: provides the primary
+# tool unversioned and lets the descriptor's version fallback answer
+# version-constrained requires (SPEC-v3 5.2: an unversioned provide only
+# matches unconstrained requires).
+provides:
+  - bun
+
+version: "1.0.0"
+
+dockerfile: bun.dockerfile
+
+capabilities:
+  - type: com.docker.sandbox/network-policy@1
+    config:
+      runtime:
+        allow:
+          # npm registry (`bun install`, `bun add`, `bunx`)
+          - registry.npmjs.org:443
+          - "*.npmjs.org:443"
+
+          # Bun docs and upgrade endpoints
+          - bun.sh:443
+
+          # GitHub-hosted dependencies and Bun release downloads
+          - github.com:443
+          - objects.githubusercontent.com:443
+
+  - type: com.docker.sandbox/agent-context@1
+    optional: true
+    config: &agent-context
+      content: |
+        - Bun (`bun`, `bunx`) is preinstalled at `/usr/local/bin`.
+        - Global installs (`bun install -g`) go to `$HOME/.bun/bin`, which is on `PATH`.
+
+  - type: com.docker.sandbox/agent-context@2
+    optional: true
+    config: *agent-context

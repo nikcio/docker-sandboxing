@@ -1,0 +1,78 @@
+# syntax=docker/sandbox-kit:3
+schemaVersion: "3"
+kind: mixin
+displayName: Agent CLI tools
+description: Adds fd, delta, just, hyperfine, git-lfs, tokei, sqlite3, rsync, file, and bc.
+
+args:
+  fdVersion:
+    default: "latest"
+    pattern: '^(latest|v?[0-9]+(\.[0-9]+)*)$'
+    description: fd release (`latest` or a version with an optional leading `v`).
+    buildArg: FD_VERSION_ARG
+  deltaVersion:
+    default: "latest"
+    pattern: '^(latest|v?[0-9]+(\.[0-9]+)*)$'
+    description: delta release (`latest` or a version with an optional leading `v`).
+    buildArg: DELTA_VERSION_ARG
+  justVersion:
+    default: "latest"
+    pattern: '^(latest|v?[0-9]+(\.[0-9]+)*)$'
+    description: just release (`latest` or a version with an optional leading `v`).
+    buildArg: JUST_VERSION_ARG
+  hyperfineVersion:
+    default: "latest"
+    pattern: '^(latest|v?[0-9]+(\.[0-9]+)*)$'
+    description: hyperfine release (`latest` or a version with an optional leading `v`).
+    buildArg: HYPERFINE_VERSION_ARG
+  gitLfsVersion:
+    default: "latest"
+    pattern: '^(latest|v?[0-9]+(\.[0-9]+)*)$'
+    description: git-lfs release (`latest` or a version with an optional leading `v`).
+    buildArg: GIT_LFS_VERSION_ARG
+  tokeiVersion:
+    default: ""
+    pattern: '^$|^[0-9][0-9A-Za-z.+~:-]*$'
+    description: tokei apt package version (empty installs the latest).
+    buildArg: TOKEI_VERSION_ARG
+  sqlite3Version:
+    default: ""
+    pattern: '^$|^[0-9][0-9A-Za-z.+~:-]*$'
+    description: sqlite3 apt package version (empty installs the latest).
+    buildArg: SQLITE3_VERSION_ARG
+  rsyncVersion:
+    default: ""
+    pattern: '^$|^[0-9][0-9A-Za-z.+~:-]*$'
+    description: rsync apt package version (empty installs the latest).
+    buildArg: RSYNC_VERSION_ARG
+  fileVersion:
+    default: ""
+    pattern: '^$|^[0-9][0-9A-Za-z.+~:-]*$'
+    description: file apt package version (empty installs the latest).
+    buildArg: FILE_VERSION_ARG
+  bcVersion:
+    default: ""
+    pattern: '^$|^[0-9][0-9A-Za-z.+~:-]*$'
+    description: bc apt package version (empty installs the latest).
+    buildArg: BC_VERSION_ARG
+
+# The installs resolve latest releases/packages at build, so exact versions
+# are not knowable ahead of the build: provide the mixin capability unversioned.
+provides:
+  - agent-tools
+
+version: "1.0.0"
+
+dockerfile: agent-tools.dockerfile
+
+capabilities:
+  - type: com.docker.sandbox/agent-context@1
+    optional: true
+    config: &agent-context
+      content: |
+        - CLI utilities are preinstalled at `/usr/local/bin`: `fd`, `delta`, `just`, `hyperfine`, `git-lfs`, `tokei`, `sqlite3`, `rsync`, `file`, and `bc`.
+        - Shared libraries for apt-installed tools are bundled under `/opt/agent-tools/lib` via `RUNPATH`; no `LD_LIBRARY_PATH` changes are required.
+
+  - type: com.docker.sandbox/agent-context@2
+    optional: true
+    config: *agent-context

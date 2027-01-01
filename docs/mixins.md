@@ -65,6 +65,10 @@ Leave the argument out to use the mixin's default (most mixins require a non-emp
 | `sbx` | The `sbx` CLI inside the sandbox for kit authoring (validate/inspect/pack), baked into the mixin image at build |
 | `zsh` | zsh + Oh My Zsh for the agent user (login shell set to zsh), baked into the mixin image at build |
 | `herdr` | The [Herdr](https://herdr.dev) CLI, the agent runtime: a background server that owns the agents' terminals, so agents keep working when you detach and can be resumed from any machine; baked into the mixin image at build |
+| `agent-tools` | Common CLI utilities (`fd`, `delta`, `just`, `hyperfine`, `git-lfs`, `tokei`, `sqlite3`, `rsync`, `file`, `bc`) baked into the mixin image at build with private `RUNPATH` libs |
+| `media-tools` | Media CLI utilities (`ffmpeg`, `ffprobe`, ImageMagick 7 `magick` and `identify`) baked into the mixin image at build with coder modules and private `RUNPATH` libs |
+| `bun` | [Bun](https://bun.sh) runtime and package manager (`bun`, `bunx`) baked from the official `oven/bun` image at build + npm/bun.sh/GitHub egress |
+| `vite-plus` | [Vite+](https://viteplus.dev) CLI (`vp`, `vpx`, `vpr`) installed into `/opt/vite-plus` via the official installer at build + npm/viteplus.dev/GitHub egress |
 | `open-egress` | Allows all outbound domains (the `**` rule) and replaces the deny by default baseline; local deny rules and org policy still take precedence. Opt-in: the examples do not compose it |
 
 Network hosts per mixin are listed in each `mixins-v3/<area>/<area>.yaml` (the `network-policy` capability), and each mixin ships a `mixins-v3/<area>/README.md` with usage and details.

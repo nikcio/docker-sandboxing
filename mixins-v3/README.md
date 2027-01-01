@@ -67,15 +67,15 @@ mixins with a v3 workload (e.g. a kit you author on the spec repo's
 
 ## Mixins
 
-`docker-hub`, `dotnet`, `env-guard`, `gcr`, `gh-aw`, `gh-pr-artifact`,
+`agent-tools`, `bun`, `docker-hub`, `dotnet`, `env-guard`, `gcr`, `gh-aw`, `gh-pr-artifact`,
 `gh-skyline`, `gh-stack`, `ghcr`, `github-cli`, `go`, `herdr`, `mcr`,
-`nikcio-openapi-codegen`, `node`, `omnium`, `open-egress`,
+`media-tools`, `nikcio-openapi-codegen`, `node`, `omnium`, `open-egress`,
 `openapi-ts`, `opencode`, `opencode-anthropic-api`, `opencode-chatgpt`,
 `opencode-copilot`, `opencode-go`, `opencode-google-ai`,
 `opencode-google-gemini-api`, `opencode-image-paste`,
 `opencode-openai-api`, `opencode-openrouter`,
 `opencode-zeldoc`, `playwright`, `python`, `repo-clone`, `rust`, `sbx`,
-`uniform`, `zsh`.
+`uniform`, `vite-plus`, `zsh`.
 
 The full catalog with one-line summaries lives in
 [docs/mixins.md](../docs/mixins.md); each `mixins-v3/<name>/README.md` has
