@@ -4,7 +4,7 @@
 schemaVersion: "3"
 kind: mixin
 displayName: Playwright
-description: Adds Playwright and the Chromium headless shell for browser tests.
+description: Adds Playwright, Chromium headless shell (optionally full Chromium), fonts, and browser helpers for browser tests.
 
 args:
   playwrightVersion:
@@ -17,6 +17,11 @@ args:
     pattern: '^(lts|current|[0-9]+(\.[0-9]+){0,2})$'
     description: Node.js image tag (`lts`, `current`, a major, or a full version).
     buildArg: NODE_VERSION_ARG
+  fullBrowser:
+    default: "false"
+    pattern: '^(true|false)$'
+    description: Bake full Chromium alongside `chromium-headless-shell` for headed or virtual desktop use (`true` or `false`).
+    buildArg: PLAYWRIGHT_FULL_BROWSER_ARG
 
 # The installs resolve the pinned tags (defaults `latest` / `lts`) at
 # build, so the exact version is not knowable ahead of the build: provides
@@ -50,3 +55,17 @@ capabilities:
           - playwright.azureedge.net:443
           - playwright.download.prss.microsoft.com:443
           - storage.googleapis.com:443
+
+  - type: com.docker.sandbox/agent-context@1
+    optional: true
+    config: &agent-context
+      content: |
+        - Playwright browsers are preinstalled at `PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright`. By default only `chromium-headless-shell` is baked; rebuild with `fullBrowser: "true"` to include full Chromium for headed or virtual desktop use.
+        - `/usr/local/bin/google-chrome` wraps full Chromium under `$PLAYWRIGHT_BROWSERS_PATH` (or `/usr/bin/{google-chrome-stable,chromium,chromium-browser}`), adding `--no-first-run`, `--no-default-browser-check`, and `--password-store=basic` (plus `--start-maximized` when `DISPLAY` is set and no headless, window, start, or kiosk flag is passed).
+        - On IPv4-only networks where IPv6 DNS lookups stall or fail, preload the bundled helper with `NODE_OPTIONS="--require /opt/ms-playwright-helpers/pw-ipv4.cjs"`.
+        - After a browser timeout, inspect the current page state before repeating a click or submission, because the action may already have taken effect.
+        - External test targets require matching `network-policy` grants; do not loop-retry blocked hosts.
+
+  - type: com.docker.sandbox/agent-context@2
+    optional: true
+    config: *agent-context
