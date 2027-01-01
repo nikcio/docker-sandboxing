@@ -1,0 +1,1482 @@
+#!/usr/bin/env python3
+"""In-sandbox diagnostic CLI for verifying shell, system, tools, browser CDP, and stdio MCP servers."""
+
+from __future__ import annotations
+
+import argparse
+import collections
+import datetime
+import fcntl
+import glob
+import ipaddress
+import json
+import math
+import os
+import platform
+import pwd
+import re
+import resource
+import select
+import shutil
+import signal
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+from dataclasses import asdict, dataclass
+from pathlib import Path
+from typing import Any
+
+VERSION = "1.0.0"
+GROUPS = ("shell", "system", "tools", "browser", "mcp")
+
+TOOL_PROBES: list[tuple[str, list[tuple[str, ...]]]] = [
+    ("git", [("--version",)]),
+    ("gh", [("--version",)]),
+    ("python3", [("--version",)]),
+    ("node", [("--version",)]),
+    ("pnpm", [("--version",)]),
+    ("dotnet", [("--version",)]),
+    ("go", [("version",)]),
+    ("cargo", [("--version",)]),
+    ("rustc", [("--version",)]),
+    ("opencode", [("--version",)]),
+    ("playwright", [("--version",)]),
+    ("herdr", [("--version",)]),
+    ("sbx", [("version",), ("--version",)]),
+    ("zsh", [("--version",)]),
+]
+
+PRIVATE_KEY_RE = re.compile(
+    r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----.*?-----END [A-Z0-9 ]*PRIVATE KEY-----",
+    re.DOTALL,
+)
+KNOWN_SECRET_PATTERNS: list[tuple[re.Pattern[str], str]] = [
+    (re.compile(r"\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]+"), "<redacted-jwt>"),
+    (re.compile(r"\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}\b"), "<redacted-token>"),
+    (re.compile(r"\bgithub_pat_[A-Za-z0-9_]{20,}\b"), "<redacted-token>"),
+    (re.compile(r"\b(?:AKIA|ASIA|ABIA|ACCA)[0-9A-Z]{16}\b"), "<redacted-aws-key>"),
+    (re.compile(r"\bsk-(?:proj-|ant-|svcacct-)?[A-Za-z0-9_-]{16,}\b"), "<redacted-api-key>"),
+    (re.compile(r"\bAIza[0-9A-Za-z_-]{30,}\b"), "<redacted-api-key>"),
+    (re.compile(r"\bxox[baprs]-[0-9A-Za-z-]{10,}\b"), "<redacted-token>"),
+    (re.compile(r"\b(?:npm_[A-Za-z0-9]{20,}|dckr_pat_[A-Za-z0-9_-]{20,})\b"), "<redacted-token>"),
+    (re.compile(r"\b(?:rk|sk|pk)_(?:live|test)_[A-Za-z0-9]{16,}\b"), "<redacted-api-key>"),
+    (
+        re.compile(
+            r"(?i)(authorization\s*[:=]\s*(?:bearer|basic)\s+)[A-Za-z0-9._~+/=-]+"
+        ),
+        r"\1<redacted-token>",
+    ),
+    (re.compile(r"(?i)\b(bearer\s+)[A-Za-z0-9._~+/=-]{16,}"), r"\1<redacted-token>"),
+    (
+        re.compile(
+            r"""(?i)\b((?:aws_secret_access_key|api[_-]?key|access[_-]?token|auth[_-]?token|refresh[_-]?token|client[_-]?secret|secret|password|passwd|token)\s*[:=]\s*["']?)[^\s"',;]{6,}"""
+        ),
+        r"\1<redacted-secret>",
+    ),
+]
+EMAIL_RE = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
+MAC_RE = re.compile(r"\b(?:[0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}\b")
+IPV4_CANDIDATE_RE = re.compile(r"(?<![\d.])(\d{1,3}(?:\.\d{1,3}){3})(?![\d.])")
+IPV6_CANDIDATE_RE = re.compile(
+    r"(?<![A-Za-z0-9:])([0-9A-Fa-f]{0,4}(?::[0-9A-Fa-f]{0,4}){2,7}(?:%\w+)?)(?![A-Za-z0-9:])"
+)
+HOME_PATH_RE = re.compile(r"(/(?:home|Users)/)([^/\s\"':;,)\]]+)")
+TOKEN_RE = re.compile(r"[A-Za-z0-9._+~-]{20,}=*")
+HEX_RE = re.compile(r"^[0-9a-fA-F]{32,}$")
+
+GENERIC_USERNAMES = {"root", "agent", "nobody", "user", "admin", "daemon", "bin", "sys"}
+IGNORED_HOSTNAMES = {"localhost", "localhost.localdomain", "(none)"}
+
+
+@dataclass
+class CheckResult:
+    group: str
+    name: str
+    status: str
+    summary: str
+    detail: str = ""
+
+    def to_dict(self) -> dict[str, str]:
+        data = asdict(self)
+        if not data["detail"]:
+            del data["detail"]
+        return data
+
+
+def _shannon_entropy(value: str) -> float:
+    if not value:
+        return 0.0
+    counts = collections.Counter(value)
+    length = len(value)
+    return -sum((c / length) * math.log2(c / length) for c in counts.values())
+
+
+def _is_high_entropy_secret(token: str) -> bool:
+    if token.startswith("<") and token.endswith(">"):
+        return False
+    if HEX_RE.match(token):
+        return _shannon_entropy(token) >= 3.0
+    if len(token) < 20:
+        return False
+    classes = sum(
+        bool(re.search(pat, token))
+        for pat in (r"[a-z]", r"[A-Z]", r"[0-9]", r"[_+=~-]")
+    )
+    if classes < 3:
+        return False
+    # Avoid redacting dotted API identifiers like `Input.dispatchMouseEvent`.
+    if "." in token and not any(ch.isdigit() for ch in token):
+        return False
+    return _shannon_entropy(token) >= 3.5
+
+
+def collect_redaction_context() -> tuple[list[str], list[str]]:
+    usernames: set[str] = set()
+    for env_key in ("USER", "LOGNAME"):
+        val = os.environ.get(env_key, "").strip()
+        if val and val not in GENERIC_USERNAMES and len(val) >= 3:
+            usernames.add(val)
+    try:
+        pw_name = pwd.getpwuid(os.getuid()).pw_name
+        if pw_name and pw_name not in GENERIC_USERNAMES and len(pw_name) >= 3:
+            usernames.add(pw_name)
+    except KeyError:
+        pass
+
+    hostnames: set[str] = set()
+    for candidate in (
+        socket.gethostname(),
+        socket.getfqdn(),
+        platform.node(),
+        os.environ.get("HOSTNAME", ""),
+    ):
+        val = candidate.strip()
+        if val and val.lower() not in IGNORED_HOSTNAMES and len(val) >= 3:
+            hostnames.add(val)
+            short = val.split(".", 1)[0]
+            if short and short.lower() not in IGNORED_HOSTNAMES and len(short) >= 3:
+                hostnames.add(short)
+
+    return (
+        sorted(usernames, key=len, reverse=True),
+        sorted(hostnames, key=len, reverse=True),
+    )
+
+
+def redact_text(
+    text: str,
+    usernames: list[str] | None = None,
+    hostnames: list[str] | None = None,
+) -> str:
+    if not text:
+        return text
+    if usernames is None or hostnames is None:
+        auto_users, auto_hosts = collect_redaction_context()
+        if usernames is None:
+            usernames = auto_users
+        if hostnames is None:
+            hostnames = auto_hosts
+
+    out = PRIVATE_KEY_RE.sub("<redacted-private-key>", text)
+    for pattern, repl in KNOWN_SECRET_PATTERNS:
+        out = pattern.sub(repl, out)
+    out = EMAIL_RE.sub("<redacted-email>", out)
+    out = MAC_RE.sub("<redacted-mac>", out)
+
+    def _replace_ipv4(match: re.Match[str]) -> str:
+        candidate = match.group(1)
+        try:
+            ipaddress.IPv4Address(candidate)
+        except ValueError:
+            return candidate
+        return "<redacted-ip>"
+
+    def _replace_ipv6(match: re.Match[str]) -> str:
+        candidate = match.group(1)
+        addr_part = candidate.split("%", 1)[0]
+        try:
+            ipaddress.IPv6Address(addr_part)
+        except ValueError:
+            return candidate
+        return "<redacted-ip>"
+
+    out = IPV4_CANDIDATE_RE.sub(_replace_ipv4, out)
+    out = IPV6_CANDIDATE_RE.sub(_replace_ipv6, out)
+
+    out = HOME_PATH_RE.sub(r"\1<user>", out)
+    for username in usernames:
+        out = re.sub(rf"(?<![A-Za-z0-9_-]){re.escape(username)}(?![A-Za-z0-9_-])", "<user>", out)
+    for hostname in hostnames:
+        out = re.sub(rf"(?<![A-Za-z0-9_-]){re.escape(hostname)}(?![A-Za-z0-9_-])", "<hostname>", out)
+
+    def _replace_token(match: re.Match[str]) -> str:
+        tok = match.group(0)
+        if _is_high_entropy_secret(tok):
+            return "<redacted-secret>"
+        return tok
+
+    out = TOKEN_RE.sub(_replace_token, out)
+    return out
+
+
+def redact_report(
+    report: dict[str, Any],
+    usernames: list[str] | None = None,
+    hostnames: list[str] | None = None,
+) -> dict[str, Any]:
+    if usernames is None or hostnames is None:
+        usernames, hostnames = collect_redaction_context()
+    redacted_checks: list[dict[str, str]] = []
+    for item in report.get("checks", []):
+        copy_item = dict(item)
+        for field in ("name", "summary", "detail"):
+            if field in copy_item and isinstance(copy_item[field], str):
+                copy_item[field] = redact_text(copy_item[field], usernames, hostnames)
+        redacted_checks.append(copy_item)
+    return {
+        **report,
+        "redacted": True,
+        "checks": redacted_checks,
+    }
+
+
+def _first_line(text: str, limit: int = 160) -> str:
+    for line in text.splitlines():
+        stripped = line.strip()
+        if stripped:
+            return stripped[:limit]
+    return ""
+
+
+def _run_bash(script: str, timeout: float = 10.0) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        ["bash", "-c", script],
+        capture_output=True,
+        text=True,
+        stdin=subprocess.DEVNULL,
+        timeout=timeout,
+    )
+
+
+def check_shell() -> list[CheckResult]:
+    results: list[CheckResult] = []
+
+    try:
+        proc = _run_bash('printf "%s" "$PATH"')
+        if proc.returncode != 0:
+            results.append(
+                CheckResult("shell", "non_login_path", "FAIL", "bash -c failed reading PATH", _first_line(proc.stderr))
+            )
+        else:
+            path_val = proc.stdout
+            entries = [p for p in path_val.split(":") if p]
+            if not entries:
+                results.append(CheckResult("shell", "non_login_path", "FAIL", "PATH is empty in non-login bash -c"))
+            elif "/usr/local/bin" not in entries or "/usr/bin" not in entries:
+                missing = [d for d in ("/usr/local/bin", "/usr/bin") if d not in entries]
+                results.append(
+                    CheckResult(
+                        "shell",
+                        "non_login_path",
+                        "WARN",
+                        f"{len(entries)} entries; missing {', '.join(missing)}",
+                        path_val,
+                    )
+                )
+            else:
+                results.append(
+                    CheckResult("shell", "non_login_path", "PASS", f"{len(entries)} entries configured", path_val)
+                )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        results.append(CheckResult("shell", "non_login_path", "FAIL", f"Failed to probe PATH: {exc}"))
+
+    try:
+        proc = _run_bash('printf "%s" "${LD_LIBRARY_PATH:-}"')
+        ld_val = proc.stdout if proc.returncode == 0 else ""
+        pw_deps = "/opt/ms-playwright-deps/lib"
+        if proc.returncode != 0:
+            results.append(
+                CheckResult(
+                    "shell",
+                    "non_login_ld_library_path",
+                    "FAIL",
+                    "bash -c failed reading LD_LIBRARY_PATH",
+                    _first_line(proc.stderr),
+                )
+            )
+        elif os.path.isdir(pw_deps) and pw_deps not in ld_val.split(":"):
+            results.append(
+                CheckResult(
+                    "shell",
+                    "non_login_ld_library_path",
+                    "WARN",
+                    f"Missing {pw_deps} in non-login LD_LIBRARY_PATH",
+                    ld_val or "(unset)",
+                )
+            )
+        else:
+            summary = ld_val if ld_val else "(unset)"
+            results.append(CheckResult("shell", "non_login_ld_library_path", "PASS", summary))
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        results.append(CheckResult("shell", "non_login_ld_library_path", "FAIL", f"Failed to probe LD_LIBRARY_PATH: {exc}"))
+
+    persistent_path = Path("/etc/sandbox-persistent.sh")
+    bash_env = os.environ.get("BASH_ENV", "")
+    if persistent_path.exists():
+        if os.access(persistent_path, os.R_OK):
+            try:
+                size = persistent_path.stat().st_size
+                note = f"readable ({size} bytes)"
+                if bash_env == str(persistent_path):
+                    note += "; BASH_ENV configured"
+                    results.append(CheckResult("shell", "sandbox_persistent", "PASS", note))
+                else:
+                    detail = f"BASH_ENV={bash_env!r}" if bash_env else "BASH_ENV is unset"
+                    results.append(
+                        CheckResult("shell", "sandbox_persistent", "WARN", f"{note}; BASH_ENV not set to it", detail)
+                    )
+            except OSError as exc:
+                results.append(CheckResult("shell", "sandbox_persistent", "FAIL", f"Cannot stat file: {exc}"))
+        else:
+            results.append(
+                CheckResult("shell", "sandbox_persistent", "FAIL", f"{persistent_path} exists but is not readable")
+            )
+    else:
+        results.append(CheckResult("shell", "sandbox_persistent", "WARN", f"{persistent_path} is missing"))
+
+    try:
+        login_shell = pwd.getpwuid(os.getuid()).pw_shell
+    except KeyError:
+        login_shell = os.environ.get("SHELL", "")
+    if not login_shell:
+        results.append(CheckResult("shell", "login_shell", "WARN", "Could not determine login shell"))
+    elif not os.path.isfile(login_shell) or not os.access(login_shell, os.X_OK):
+        results.append(CheckResult("shell", "login_shell", "WARN", f"Login shell not executable: {login_shell}"))
+    elif os.path.basename(login_shell) == "zsh":
+        rc_files = [
+            Path.home() / ".zshenv",
+            Path.home() / ".zprofile",
+            Path.home() / ".zshrc",
+            Path("/etc/zsh/zshenv"),
+            Path("/etc/zsh/zprofile"),
+            Path("/etc/zsh/zshrc"),
+        ]
+        sourced_in: str | None = None
+        for rc in rc_files:
+            if not rc.is_file():
+                continue
+            try:
+                for line in rc.read_text(encoding="utf-8", errors="ignore").splitlines():
+                    stripped = line.strip()
+                    if stripped.startswith("#"):
+                        continue
+                    if "/etc/sandbox-persistent.sh" in stripped:
+                        sourced_in = str(rc)
+                        break
+            except OSError:
+                continue
+            if sourced_in:
+                break
+        if sourced_in:
+            results.append(
+                CheckResult("shell", "login_shell", "PASS", f"{login_shell} (sources /etc/sandbox-persistent.sh in {sourced_in})")
+            )
+        else:
+            results.append(
+                CheckResult(
+                    "shell",
+                    "login_shell",
+                    "WARN",
+                    f"{login_shell} does not source /etc/sandbox-persistent.sh",
+                    "Add `. /etc/sandbox-persistent.sh` to ~/.zshenv or ~/.zshrc so zsh gets persistent env vars.",
+                )
+            )
+    else:
+        results.append(CheckResult("shell", "login_shell", "PASS", login_shell))
+
+    locale_val = os.environ.get("LC_ALL") or os.environ.get("LANG") or os.environ.get("LC_CTYPE") or ""
+    normalized = locale_val.lower().replace("-", "")
+    if "utf8" in normalized:
+        results.append(CheckResult("shell", "locale", "PASS", locale_val))
+    elif not locale_val:
+        results.append(CheckResult("shell", "locale", "WARN", "LANG and LC_ALL are unset (expected UTF-8)"))
+    else:
+        results.append(CheckResult("shell", "locale", "WARN", f"Non-UTF-8 locale: {locale_val}"))
+
+    ws_env = os.environ.get("WORKSPACE_DIR", "").strip()
+    ws_home = Path.home() / "workspace"
+    if ws_env:
+        workspace = Path(ws_env)
+    elif ws_home.is_dir():
+        workspace = ws_home
+    else:
+        workspace = Path.cwd()
+    if not workspace.exists():
+        results.append(CheckResult("shell", "workspace_writable", "FAIL", f"Workspace does not exist: {workspace}"))
+    elif not workspace.is_dir():
+        results.append(CheckResult("shell", "workspace_writable", "FAIL", f"Workspace is not a directory: {workspace}"))
+    else:
+        try:
+            with tempfile.NamedTemporaryFile(dir=workspace, prefix=".sbx-doctor-", delete=True):
+                pass
+            results.append(CheckResult("shell", "workspace_writable", "PASS", f"{workspace} is writable"))
+        except OSError as exc:
+            results.append(
+                CheckResult("shell", "workspace_writable", "FAIL", f"{workspace} is not writable: {exc}")
+            )
+
+    return results
+
+
+def _read_int_sysctl(path: str) -> int | None:
+    try:
+        return int(Path(path).read_text(encoding="utf-8").strip())
+    except (OSError, ValueError):
+        return None
+
+
+def _terminfo_exists(term: str) -> bool:
+    if not term:
+        return False
+    infocmp = shutil.which("infocmp")
+    if infocmp:
+        try:
+            res = subprocess.run(
+                [infocmp, term],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=3,
+            )
+            return res.returncode == 0
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+    dirs = []
+    if os.environ.get("TERMINFO"):
+        dirs.append(os.environ["TERMINFO"])
+    dirs.extend(["/etc/terminfo", "/lib/terminfo", "/usr/share/terminfo"])
+    first = term[0]
+    hex_first = f"{ord(first):x}"
+    for base in dirs:
+        if os.path.isfile(os.path.join(base, first, term)):
+            return True
+        if os.path.isfile(os.path.join(base, hex_first, term)):
+            return True
+    return False
+
+
+def check_system() -> list[CheckResult]:
+    results: list[CheckResult] = []
+
+    soft_nofile, hard_nofile = resource.getrlimit(resource.RLIMIT_NOFILE)
+    limit_str = f"soft={soft_nofile}, hard={hard_nofile}"
+    if soft_nofile <= 1024:
+        results.append(
+            CheckResult("system", "ulimit_nofile", "WARN", f"Low open-file limit ({limit_str})", "Expected > 1024.")
+        )
+    else:
+        results.append(CheckResult("system", "ulimit_nofile", "PASS", limit_str))
+
+    inotify_val = _read_int_sysctl("/proc/sys/fs/inotify/max_user_watches")
+    if inotify_val is None:
+        results.append(CheckResult("system", "inotify_max_user_watches", "SKIP", "Unreadable or unavailable"))
+    elif inotify_val < 65536:
+        results.append(
+            CheckResult(
+                "system",
+                "inotify_max_user_watches",
+                "WARN",
+                f"{inotify_val} (recommended >= 65536)",
+            )
+        )
+    else:
+        results.append(CheckResult("system", "inotify_max_user_watches", "PASS", str(inotify_val)))
+
+    map_count = _read_int_sysctl("/proc/sys/vm/max_map_count")
+    if map_count is None:
+        results.append(CheckResult("system", "vm_max_map_count", "SKIP", "Unreadable or unavailable"))
+    elif map_count < 65530:
+        results.append(CheckResult("system", "vm_max_map_count", "WARN", f"{map_count} (below Linux default 65530)"))
+    else:
+        results.append(CheckResult("system", "vm_max_map_count", "PASS", str(map_count)))
+
+    seen_devs: set[int] = set()
+    targets: list[tuple[str, str]] = [("disk_root", "/")]
+    home_dir = str(Path.home())
+    if os.path.isdir(home_dir):
+        targets.append(("disk_home", home_dir))
+    ws_env = os.environ.get("WORKSPACE_DIR", "").strip()
+    if ws_env and os.path.isdir(ws_env):
+        targets.append(("disk_workspace", ws_env))
+    for check_name, target in targets:
+        try:
+            dev = os.stat(target).st_dev
+            if dev in seen_devs:
+                continue
+            seen_devs.add(dev)
+            usage = shutil.disk_usage(target)
+            total_gib = usage.total / (1024**3)
+            free_gib = usage.free / (1024**3)
+            used_pct = ((usage.total - usage.free) / usage.total * 100.0) if usage.total else 0.0
+            summary = f"{target}: {free_gib:.1f} GiB free / {total_gib:.1f} GiB total ({used_pct:.0f}% used)"
+            if usage.free < 100 * 1024**2 or used_pct >= 99.0:
+                results.append(CheckResult("system", check_name, "FAIL", summary))
+            elif usage.free < 1 * 1024**3 or used_pct >= 90.0:
+                results.append(CheckResult("system", check_name, "WARN", summary))
+            else:
+                results.append(CheckResult("system", check_name, "PASS", summary))
+        except OSError as exc:
+            results.append(CheckResult("system", check_name, "WARN", f"{target}: {exc}"))
+
+    cpus = os.cpu_count() or 0
+    mem_total_kib = None
+    mem_avail_kib = None
+    try:
+        for line in Path("/proc/meminfo").read_text(encoding="utf-8").splitlines():
+            if line.startswith("MemTotal:"):
+                mem_total_kib = int(line.split()[1])
+            elif line.startswith("MemAvailable:"):
+                mem_avail_kib = int(line.split()[1])
+    except (OSError, ValueError, IndexError):
+        pass
+    if mem_total_kib is not None:
+        total_gib = mem_total_kib / (1024**2)
+        if mem_avail_kib is not None:
+            avail_gib = mem_avail_kib / (1024**2)
+            summary = f"{cpus} vCPU, {avail_gib:.1f} GiB avail / {total_gib:.1f} GiB RAM"
+            status = "WARN" if mem_avail_kib < 256 * 1024 else "PASS"
+        else:
+            summary = f"{cpus} vCPU, {total_gib:.1f} GiB RAM"
+            status = "PASS"
+        results.append(CheckResult("system", "cpu_ram", status, summary))
+    else:
+        results.append(CheckResult("system", "cpu_ram", "PASS", f"{cpus} vCPU, RAM unreadable"))
+
+    term = os.environ.get("TERM", "")
+    if not term:
+        results.append(CheckResult("system", "term_terminfo", "WARN", "TERM is unset"))
+    elif _terminfo_exists(term):
+        results.append(CheckResult("system", "term_terminfo", "PASS", f"TERM={term} resolved"))
+    else:
+        results.append(CheckResult("system", "term_terminfo", "WARN", f"TERM={term} not found in terminfo"))
+
+    return results
+
+
+def check_tools() -> list[CheckResult]:
+    results: list[CheckResult] = []
+    for binary, arg_candidates in TOOL_PROBES:
+        try:
+            which_proc = subprocess.run(
+                ["bash", "-c", 'command -v -- "$1"', "_", binary],
+                capture_output=True,
+                text=True,
+                stdin=subprocess.DEVNULL,
+                timeout=5,
+            )
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            results.append(CheckResult("tools", binary, "FAIL", f"Failed lookup: {exc}"))
+            continue
+        if which_proc.returncode != 0 or not which_proc.stdout.strip():
+            results.append(CheckResult("tools", binary, "SKIP", "not installed"))
+            continue
+
+        resolved = _first_line(which_proc.stdout)
+        last_err = ""
+        last_rc = 0
+        succeeded = False
+        version_line = ""
+        for idx, args in enumerate(arg_candidates):
+            try:
+                proc = subprocess.run(
+                    ["bash", "-c", 'exec "$@"', "_", binary, *args],
+                    capture_output=True,
+                    text=True,
+                    stdin=subprocess.DEVNULL,
+                    timeout=10,
+                )
+            except subprocess.TimeoutExpired:
+                last_rc = 124
+                last_err = f"timed out running {binary} {' '.join(args)}"
+                break
+            except OSError as exc:
+                last_rc = 127
+                last_err = str(exc)
+                break
+            if proc.returncode == 0:
+                succeeded = True
+                version_line = _first_line(proc.stdout) or _first_line(proc.stderr) or "ok"
+                break
+            last_rc = proc.returncode
+            combined = (proc.stderr or "") + "\n" + (proc.stdout or "")
+            last_err = _first_line(combined) or f"exit code {proc.returncode}"
+            # Retry only for an alternate version flag on usage errors, never crashes or loader failures.
+            if (
+                idx + 1 < len(arg_candidates)
+                and proc.returncode > 0
+                and "shared libraries" not in combined.lower()
+                and any(hint in combined.lower() for hint in ("unknown", "unrecognized", "invalid option", "usage"))
+            ):
+                continue
+            break
+
+        if succeeded:
+            results.append(CheckResult("tools", binary, "PASS", version_line, resolved))
+        else:
+            results.append(
+                CheckResult(
+                    "tools",
+                    binary,
+                    "FAIL",
+                    f"exit {last_rc}: {last_err}",
+                    resolved,
+                )
+            )
+    return results
+
+
+def _find_browser() -> tuple[str | None, bool]:
+    """Return (binary_path, is_full_chromium)."""
+    search_roots: list[str] = []
+    env_root = os.environ.get("PLAYWRIGHT_BROWSERS_PATH", "").strip()
+    if env_root:
+        search_roots.append(env_root)
+    search_roots.extend(["/opt/ms-playwright", str(Path.home() / ".cache" / "ms-playwright")])
+    seen_roots: set[str] = set()
+    unique_roots: list[str] = []
+    for root in search_roots:
+        if root not in seen_roots and os.path.isdir(root):
+            seen_roots.add(root)
+            unique_roots.append(root)
+
+    full_candidates: list[str] = []
+    shell_candidates: list[str] = []
+    for root in unique_roots:
+        full_candidates.extend(glob.glob(os.path.join(root, "chromium-*", "chrome-linux*", "chrome")))
+        shell_candidates.extend(
+            glob.glob(os.path.join(root, "chromium_headless_shell-*", "chrome-headless-shell-linux*", "chrome-headless-shell"))
+        )
+        if not shell_candidates:
+            shell_candidates.extend(
+                glob.glob(os.path.join(root, "chromium_headless_shell-*", "**", "chrome-headless-shell"), recursive=True)
+            )
+
+    def _is_exec(path: str) -> bool:
+        return os.path.isfile(path) and os.access(path, os.X_OK)
+
+    for candidate in sorted(set(full_candidates), reverse=True):
+        if _is_exec(candidate):
+            return candidate, True
+    for candidate in sorted(set(shell_candidates), reverse=True):
+        if _is_exec(candidate):
+            return candidate, False
+
+    for name in ("chromium", "chromium-browser", "google-chrome-stable", "google-chrome"):
+        path = shutil.which(name)
+        if path:
+            return path, True
+    return None, False
+
+
+class _CdpPipeClient:
+    """Minimal NUL-delimited JSON CDP client over Chromium's --remote-debugging-pipe (fd 3/4)."""
+
+    def __init__(self, browser_path: str, args: list[str], stderr_path: str) -> None:
+        p2c_r, p2c_w = os.pipe()
+        c2p_r, c2p_w = os.pipe()
+        # Keep the child ends above fd 9 so dup2 onto 3 and 4 cannot clobber each other.
+        child_in = fcntl.fcntl(p2c_r, fcntl.F_DUPFD, 10)
+        child_out = fcntl.fcntl(c2p_w, fcntl.F_DUPFD, 10)
+        os.close(p2c_r)
+        os.close(c2p_w)
+
+        devnull_fd = os.open(os.devnull, os.O_RDWR)
+        stderr_fd = os.open(stderr_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+
+        pid = os.fork()
+        if pid == 0:
+            try:
+                os.setsid()
+                os.dup2(devnull_fd, 0)
+                os.dup2(devnull_fd, 1)
+                os.dup2(stderr_fd, 2)
+                os.dup2(child_in, 3)
+                os.dup2(child_out, 4)
+                os.set_inheritable(3, True)
+                os.set_inheritable(4, True)
+                max_fd = min(resource.getrlimit(resource.RLIMIT_NOFILE)[0], 65536)
+                if max_fd > 5:
+                    os.closerange(5, max_fd)
+                os.execv(browser_path, [browser_path, *args])
+            except BaseException as exc:
+                try:
+                    os.write(2, f"exec failed: {exc}\n".encode("utf-8", errors="replace"))
+                except OSError:
+                    pass
+                os._exit(127)
+
+        os.close(child_in)
+        os.close(child_out)
+        os.close(devnull_fd)
+        os.close(stderr_fd)
+
+        self.pid = pid
+        self.write_fd: int | None = p2c_w
+        self.read_fd: int | None = c2p_r
+        self.stderr_path = stderr_path
+        self._buf = bytearray()
+        self._next_id = 1
+
+    def send_and_wait(
+        self,
+        method: str,
+        params: dict[str, Any] | None = None,
+        session_id: str | None = None,
+        timeout: float = 10.0,
+    ) -> dict[str, Any]:
+        if self.write_fd is None or self.read_fd is None:
+            raise RuntimeError("CDP pipe is closed")
+        msg_id = self._next_id
+        self._next_id += 1
+        payload: dict[str, Any] = {"id": msg_id, "method": method}
+        if params is not None:
+            payload["params"] = params
+        if session_id is not None:
+            payload["sessionId"] = session_id
+
+        raw = json.dumps(payload).encode("utf-8") + b"\x00"
+        view = memoryview(raw)
+        sent = 0
+        deadline = time.monotonic() + timeout
+        while sent < len(raw):
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise TimeoutError(f"Timed out writing CDP command {method}")
+            _, writable, _ = select.select([], [self.write_fd], [], remaining)
+            if not writable:
+                raise TimeoutError(f"Timed out waiting to write CDP command {method}")
+            try:
+                n = os.write(self.write_fd, view[sent:])
+            except BrokenPipeError as exc:
+                raise RuntimeError(self._exit_detail(f"CDP pipe closed during {method}")) from exc
+            sent += n
+
+        while True:
+            nul_idx = self._buf.find(b"\x00")
+            if nul_idx != -1:
+                frame = bytes(self._buf[:nul_idx])
+                del self._buf[: nul_idx + 1]
+                if not frame:
+                    continue
+                msg = json.loads(frame.decode("utf-8", errors="replace"))
+                if msg.get("id") == msg_id:
+                    if "error" in msg:
+                        raise RuntimeError(f"CDP {method} error: {msg['error']}")
+                    return msg.get("result", {})
+                continue
+
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise TimeoutError(f"Timed out waiting for CDP response to {method}")
+            readable, _, _ = select.select([self.read_fd], [], [], remaining)
+            if not readable:
+                raise TimeoutError(f"Timed out waiting for CDP response to {method}")
+            chunk = os.read(self.read_fd, 65536)
+            if not chunk:
+                raise RuntimeError(self._exit_detail(f"Chromium closed CDP pipe during {method}"))
+            self._buf.extend(chunk)
+
+    def _stderr_tail(self) -> str:
+        try:
+            text = Path(self.stderr_path).read_text(encoding="utf-8", errors="replace").strip()
+        except OSError:
+            return ""
+        lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
+        return " | ".join(lines[-3:])[:300]
+
+    def _exit_detail(self, prefix: str) -> str:
+        tail = self._stderr_tail()
+        rc_info = ""
+        try:
+            wpid, status = os.waitpid(self.pid, os.WNOHANG)
+            if wpid == self.pid:
+                if os.WIFEXITED(status):
+                    rc_info = f" (exit {os.WEXITSTATUS(status)})"
+                elif os.WIFSIGNALED(status):
+                    rc_info = f" (signal {os.WTERMSIG(status)})"
+        except ChildProcessError:
+            pass
+        if tail:
+            return f"{prefix}{rc_info}: {tail}"
+        return f"{prefix}{rc_info}"
+
+    def close(self) -> None:
+        if self.write_fd is not None and self.read_fd is not None:
+            try:
+                self.send_and_wait("Browser.close", timeout=1.0)
+            except Exception:
+                pass
+        for fd_attr in ("write_fd", "read_fd"):
+            fd = getattr(self, fd_attr)
+            if fd is not None:
+                try:
+                    os.close(fd)
+                except OSError:
+                    pass
+                setattr(self, fd_attr, None)
+        deadline = time.monotonic() + 2.0
+        exited = False
+        try:
+            os.killpg(self.pid, signal.SIGTERM)
+        except OSError:
+            pass
+        while time.monotonic() < deadline:
+            try:
+                wpid, _ = os.waitpid(self.pid, os.WNOHANG)
+                if wpid == self.pid:
+                    exited = True
+                    break
+            except ChildProcessError:
+                exited = True
+                break
+            time.sleep(0.05)
+        if not exited:
+            try:
+                os.killpg(self.pid, signal.SIGKILL)
+            except OSError:
+                pass
+            try:
+                os.waitpid(self.pid, 0)
+            except ChildProcessError:
+                pass
+
+
+def _run_cdp_click_test(browser_path: str, is_full: bool, no_sandbox: bool = False) -> dict[str, Any]:
+    with tempfile.TemporaryDirectory(prefix="sbx-doctor-cdp-") as tmpdir:
+        user_data_dir = os.path.join(tmpdir, "profile")
+        os.makedirs(user_data_dir, exist_ok=True)
+        stderr_path = os.path.join(tmpdir, "stderr.log")
+
+        args = [
+            "--remote-debugging-pipe",
+            "--no-first-run",
+            "--no-default-browser-check",
+            "--disable-gpu",
+            "--disable-dev-shm-usage",
+            "--disable-background-networking",
+            "--window-size=800,600",
+            f"--user-data-dir={user_data_dir}",
+        ]
+        if is_full:
+            args.insert(0, "--headless=new")
+        if no_sandbox:
+            args.append("--no-sandbox")
+        args.append("about:blank")
+
+        client = _CdpPipeClient(browser_path, args, stderr_path)
+        try:
+            target = client.send_and_wait("Target.createTarget", {"url": "about:blank"})
+            target_id = target["targetId"]
+            attached = client.send_and_wait(
+                "Target.attachToTarget", {"targetId": target_id, "flatten": True}
+            )
+            session_id = attached["sessionId"]
+            client.send_and_wait("Page.enable", session_id=session_id)
+            client.send_and_wait("Runtime.enable", session_id=session_id)
+
+            setup_js = """
+            (() => {
+              document.body.innerHTML = '<button id="sbx-btn" style="position:fixed;left:40px;top:40px;width:160px;height:60px;">Click</button>';
+              window.__sbxClick = null;
+              document.getElementById('sbx-btn').addEventListener('click', (e) => {
+                window.__sbxClick = { clicked: true, isTrusted: Boolean(e.isTrusted), x: e.clientX, y: e.clientY };
+              });
+              return new Promise((resolve) => {
+                requestAnimationFrame(() => requestAnimationFrame(() => {
+                  const r = document.getElementById('sbx-btn').getBoundingClientRect();
+                  resolve({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
+                }));
+              });
+            })()
+            """
+            eval_coords = client.send_and_wait(
+                "Runtime.evaluate",
+                {"expression": setup_js, "awaitPromise": True, "returnByValue": True},
+                session_id=session_id,
+            )
+            if "exceptionDetails" in eval_coords:
+                raise RuntimeError(f"Page setup failed: {eval_coords['exceptionDetails']}")
+            coords = eval_coords["result"]["value"]
+            cx = float(coords["x"])
+            cy = float(coords["y"])
+
+            client.send_and_wait(
+                "Input.dispatchMouseEvent",
+                {"type": "mousePressed", "x": cx, "y": cy, "button": "left", "clickCount": 1},
+                session_id=session_id,
+            )
+            client.send_and_wait(
+                "Input.dispatchMouseEvent",
+                {"type": "mouseReleased", "x": cx, "y": cy, "button": "left", "clickCount": 1},
+                session_id=session_id,
+            )
+
+            eval_click = client.send_and_wait(
+                "Runtime.evaluate",
+                {"expression": "window.__sbxClick", "returnByValue": True},
+                session_id=session_id,
+            )
+            return eval_click["result"].get("value") or {}
+        finally:
+            client.close()
+
+
+def check_browser() -> list[CheckResult]:
+    browser_path, is_full = _find_browser()
+    if not browser_path:
+        return [
+            CheckResult(
+                "browser",
+                "chromium_cdp_click",
+                "SKIP",
+                "No Chromium or Playwright browser installed",
+            )
+        ]
+
+    use_no_sandbox = os.environ.get("SBX_DOCTOR_NO_SANDBOX", "") in ("1", "true", "yes")
+    try:
+        outcome = _run_cdp_click_test(browser_path, is_full, no_sandbox=use_no_sandbox)
+    except Exception as exc:
+        msg = str(exc)
+        if not use_no_sandbox and ("no usable sandbox" in msg.lower() or "suid sandbox" in msg.lower()):
+            return [
+                CheckResult(
+                    "browser",
+                    "chromium_cdp_click",
+                    "FAIL",
+                    "Chromium sandbox unavailable",
+                    f"{msg} (re-run with SBX_DOCTOR_NO_SANDBOX=1 to verify CDP without sandbox)",
+                )
+            ]
+        return [
+            CheckResult(
+                "browser",
+                "chromium_cdp_click",
+                "FAIL",
+                f"CDP click test failed: {_first_line(msg, limit=260)}",
+                f"{browser_path} | {msg}",
+            )
+        ]
+
+    if outcome.get("clicked") is True and outcome.get("isTrusted") is True:
+        return [
+            CheckResult(
+                "browser",
+                "chromium_cdp_click",
+                "PASS",
+                f"Trusted click delivered via --remote-debugging-pipe (isTrusted=true)",
+                browser_path,
+            )
+        ]
+    return [
+        CheckResult(
+            "browser",
+            "chromium_cdp_click",
+            "FAIL",
+            f"Click verification failed: {outcome!r}",
+            browser_path,
+        )
+    ]
+
+
+def _strip_jsonc(text: str) -> str:
+    """Remove // and /* */ comments and trailing commas outside JSON string literals."""
+    out: list[str] = []
+    i = 0
+    n = len(text)
+    in_string = False
+    escaped = False
+    while i < n:
+        ch = text[i]
+        if in_string:
+            out.append(ch)
+            if escaped:
+                escaped = False
+            elif ch == "\\":
+                escaped = True
+            elif ch == '"':
+                in_string = False
+            i += 1
+            continue
+        if ch == '"':
+            in_string = True
+            out.append(ch)
+            i += 1
+            continue
+        if ch == "/" and i + 1 < n and text[i + 1] == "/":
+            i += 2
+            while i < n and text[i] != "\n":
+                i += 1
+            continue
+        if ch == "/" and i + 1 < n and text[i + 1] == "*":
+            i += 2
+            while i + 1 < n and not (text[i] == "*" and text[i + 1] == "/"):
+                i += 1
+            i += 2
+            continue
+        out.append(ch)
+        i += 1
+    cleaned = "".join(out)
+    return re.sub(r",(\s*[}\]])", r"\1", cleaned)
+
+
+def _load_jsonc_file(path: Path) -> dict[str, Any] | None:
+    if not path.is_file():
+        return None
+    data = json.loads(_strip_jsonc(path.read_text(encoding="utf-8")))
+    return data if isinstance(data, dict) else None
+
+
+def _parse_codex_toml(text: str) -> dict[str, Any]:
+    """Parse TOML using stdlib tomllib (3.11+) with a minimal fallback for [mcp_servers.<name>]."""
+    try:
+        import tomllib  # type: ignore[import-not-found]
+
+        return tomllib.loads(text)
+    except ImportError:
+        pass
+
+    servers: dict[str, dict[str, Any]] = {}
+    current_name: str | None = None
+    in_env = False
+    for raw_line in text.splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#"):
+            continue
+        if line.startswith("[") and line.endswith("]"):
+            header = line[1:-1].strip()
+            env_match = re.match(r'^mcp_servers\.("?[^."]+"?)\.env$', header)
+            srv_match = re.match(r'^mcp_servers\.("?[^."]+"?)$', header)
+            if env_match:
+                current_name = env_match.group(1).strip('"')
+                servers.setdefault(current_name, {}).setdefault("env", {})
+                in_env = True
+            elif srv_match:
+                current_name = srv_match.group(1).strip('"')
+                servers.setdefault(current_name, {})
+                in_env = False
+            else:
+                current_name = None
+                in_env = False
+            continue
+        if current_name is None or "=" not in line:
+            continue
+        key, val = [part.strip() for part in line.split("=", 1)]
+        try:
+            parsed = json.loads(val)
+        except json.JSONDecodeError:
+            parsed = val.strip("\"'")
+        if in_env:
+            servers[current_name].setdefault("env", {})[key.strip('"')] = parsed
+        else:
+            servers[current_name][key.strip('"')] = parsed
+    return {"mcp_servers": servers}
+
+
+def _normalize_command(entry: dict[str, Any]) -> list[str] | None:
+    cmd = entry.get("command")
+    args = entry.get("args")
+    if isinstance(cmd, list) and cmd and all(isinstance(x, str) for x in cmd):
+        argv = list(cmd)
+        if isinstance(args, list) and all(isinstance(x, str) for x in args):
+            argv.extend(args)
+        return argv
+    if isinstance(cmd, str) and cmd.strip():
+        argv = [cmd.strip()]
+        if isinstance(args, list) and all(isinstance(x, str) for x in args):
+            argv.extend(args)
+        return argv
+    return None
+
+
+def _extract_env(entry: dict[str, Any]) -> dict[str, str]:
+    raw_env = entry.get("env")
+    if not isinstance(raw_env, dict):
+        raw_env = entry.get("environment")
+    if not isinstance(raw_env, dict):
+        return {}
+    env_out: dict[str, str] = {}
+    for k, v in raw_env.items():
+        if not isinstance(k, str):
+            continue
+        val = str(v)
+        match = re.fullmatch(r"\{env:([^}]+)\}", val)
+        if match:
+            env_out[k] = os.environ.get(match.group(1), "")
+        else:
+            env_out[k] = val
+    return env_out
+
+
+def discover_mcp_servers(home: Path | None = None, xdg_config_home: Path | None = None) -> tuple[list[dict[str, Any]], list[CheckResult]]:
+    if home is None:
+        home = Path.home()
+    if xdg_config_home is None:
+        env_xdg = os.environ.get("XDG_CONFIG_HOME", "").strip()
+        xdg_config_home = Path(env_xdg) if env_xdg else home / ".config"
+
+    servers: list[dict[str, Any]] = []
+    errors: list[CheckResult] = []
+
+    opencode_candidates = [
+        xdg_config_home / "opencode" / "opencode.json",
+        xdg_config_home / "opencode" / "opencode.jsonc",
+    ]
+    for cfg_path in opencode_candidates:
+        if not cfg_path.is_file():
+            continue
+        try:
+            data = _load_jsonc_file(cfg_path)
+        except Exception as exc:
+            errors.append(CheckResult("mcp", f"config:{cfg_path.name}", "FAIL", f"Invalid JSONC: {exc}", str(cfg_path)))
+            continue
+        if not data:
+            continue
+        mcp_block = data.get("mcp")
+        if not isinstance(mcp_block, dict):
+            continue
+        # v2 layout: .mcp.servers.<name>
+        nested = mcp_block.get("servers")
+        if isinstance(nested, dict) and "command" not in nested and "type" not in nested:
+            for name, entry in nested.items():
+                if not isinstance(entry, dict):
+                    continue
+                if entry.get("enabled") is False or entry.get("disabled") is True:
+                    continue
+                srv_type = str(entry.get("type", "")).lower()
+                if srv_type in ("remote", "http", "sse"):
+                    continue
+                argv = _normalize_command(entry)
+                if not argv:
+                    continue
+                servers.append(
+                    {"source": "opencode-v2", "name": name, "argv": argv, "env": _extract_env(entry), "path": str(cfg_path)}
+                )
+        # Legacy layout: .mcp.<name>
+        for name, entry in mcp_block.items():
+            if name == "servers" and isinstance(entry, dict) and "command" not in entry and "type" not in entry:
+                continue
+            if not isinstance(entry, dict):
+                continue
+            if entry.get("enabled") is False or entry.get("disabled") is True:
+                continue
+            srv_type = str(entry.get("type", "")).lower()
+            if srv_type in ("remote", "http", "sse"):
+                continue
+            argv = _normalize_command(entry)
+            if not argv:
+                continue
+            servers.append(
+                {"source": "opencode", "name": name, "argv": argv, "env": _extract_env(entry), "path": str(cfg_path)}
+            )
+
+    claude_path = home / ".claude.json"
+    if claude_path.is_file():
+        try:
+            data = _load_jsonc_file(claude_path)
+            mcp_servers = (data or {}).get("mcpServers")
+            if isinstance(mcp_servers, dict):
+                for name, entry in mcp_servers.items():
+                    if not isinstance(entry, dict):
+                        continue
+                    if entry.get("disabled") is True or entry.get("enabled") is False:
+                        continue
+                    srv_type = str(entry.get("type", "")).lower()
+                    if srv_type in ("remote", "http", "sse"):
+                        continue
+                    argv = _normalize_command(entry)
+                    if not argv:
+                        continue
+                    servers.append(
+                        {"source": "claude", "name": name, "argv": argv, "env": _extract_env(entry), "path": str(claude_path)}
+                    )
+        except Exception as exc:
+            errors.append(CheckResult("mcp", "config:.claude.json", "FAIL", f"Invalid JSON: {exc}", str(claude_path)))
+
+    codex_path = home / ".codex" / "config.toml"
+    if codex_path.is_file():
+        try:
+            data = _parse_codex_toml(codex_path.read_text(encoding="utf-8"))
+            mcp_servers = data.get("mcp_servers")
+            if isinstance(mcp_servers, dict):
+                for name, entry in mcp_servers.items():
+                    if not isinstance(entry, dict):
+                        continue
+                    if entry.get("enabled") is False:
+                        continue
+                    if entry.get("url") and not entry.get("command"):
+                        continue
+                    argv = _normalize_command(entry)
+                    if not argv:
+                        continue
+                    servers.append(
+                        {"source": "codex", "name": name, "argv": argv, "env": _extract_env(entry), "path": str(codex_path)}
+                    )
+        except Exception as exc:
+            errors.append(CheckResult("mcp", "config:codex/config.toml", "FAIL", f"Invalid TOML: {exc}", str(codex_path)))
+
+    return servers, errors
+
+
+def _read_jsonrpc_response(proc: subprocess.Popen[bytes], target_id: int, deadline: float) -> dict[str, Any]:
+    assert proc.stdout is not None
+    fd = proc.stdout.fileno()
+    buf = bytearray()
+    while True:
+        nl = buf.find(b"\n")
+        if nl != -1:
+            line = bytes(buf[:nl]).strip()
+            del buf[: nl + 1]
+            if not line:
+                continue
+            try:
+                msg = json.loads(line.decode("utf-8", errors="replace"))
+            except json.JSONDecodeError:
+                continue
+            if isinstance(msg, dict) and msg.get("id") == target_id:
+                return msg
+            continue
+
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise TimeoutError(f"Timed out waiting for JSON-RPC response id={target_id}")
+        readable, _, _ = select.select([fd], [], [], remaining)
+        if not readable:
+            raise TimeoutError(f"Timed out waiting for JSON-RPC response id={target_id}")
+        chunk = os.read(fd, 65536)
+        if not chunk:
+            raise EOFError(f"Server closed stdout before responding to id={target_id}")
+        buf.extend(chunk)
+
+
+def probe_mcp_server(server: dict[str, Any], timeout: float = 10.0) -> CheckResult:
+    label = f"{server['source']}:{server['name']}"
+    argv = server["argv"]
+    env = dict(os.environ)
+    env.update(server.get("env", {}))
+    deadline = time.monotonic() + timeout
+
+    proc: subprocess.Popen[bytes] | None = None
+    try:
+        proc = subprocess.Popen(
+            argv,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            env=env,
+            start_new_session=True,
+        )
+        assert proc.stdin is not None
+        init_req = {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "initialize",
+            "params": {
+                "protocolVersion": "2024-11-05",
+                "capabilities": {},
+                "clientInfo": {"name": "sbx-doctor", "version": VERSION},
+            },
+        }
+        proc.stdin.write((json.dumps(init_req) + "\n").encode("utf-8"))
+        proc.stdin.flush()
+        init_resp = _read_jsonrpc_response(proc, 1, deadline)
+        if "error" in init_resp:
+            err = init_resp["error"]
+            return CheckResult("mcp", label, "FAIL", f"initialize error: {err}", server["path"])
+        proto = (init_resp.get("result") or {}).get("protocolVersion", "unknown")
+
+        notif = {"jsonrpc": "2.0", "method": "notifications/initialized", "params": {}}
+        proc.stdin.write((json.dumps(notif) + "\n").encode("utf-8"))
+        proc.stdin.flush()
+
+        tools_req = {"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}}
+        proc.stdin.write((json.dumps(tools_req) + "\n").encode("utf-8"))
+        proc.stdin.flush()
+        tools_resp = _read_jsonrpc_response(proc, 2, deadline)
+        if "error" in tools_resp:
+            err = tools_resp["error"]
+            return CheckResult("mcp", label, "FAIL", f"tools/list error: {err}", server["path"])
+        tools = (tools_resp.get("result") or {}).get("tools")
+        count = len(tools) if isinstance(tools, list) else 0
+        return CheckResult("mcp", label, "PASS", f"protocol={proto}, {count} tools", server["path"])
+    except FileNotFoundError:
+        return CheckResult("mcp", label, "FAIL", f"command not found: {argv[0]}", server["path"])
+    except Exception as exc:
+        stderr_hint = ""
+        if proc is not None and proc.stderr is not None:
+            try:
+                proc.stderr.flush()
+                # Non-blocking read of any stderr already buffered.
+                fd = proc.stderr.fileno()
+                r, _, _ = select.select([fd], [], [], 0.1)
+                if r:
+                    stderr_hint = _first_line(os.read(fd, 4096).decode("utf-8", errors="replace"))
+            except OSError:
+                pass
+        detail = f"{server['path']} | {stderr_hint}" if stderr_hint else server["path"]
+        return CheckResult("mcp", label, "FAIL", f"handshake failed: {_first_line(str(exc))}", detail)
+    finally:
+        if proc is not None:
+            try:
+                if proc.stdin:
+                    proc.stdin.close()
+            except OSError:
+                pass
+            try:
+                os.killpg(proc.pid, signal.SIGTERM)
+            except OSError:
+                pass
+            try:
+                proc.wait(timeout=1.0)
+            except subprocess.TimeoutExpired:
+                try:
+                    os.killpg(proc.pid, signal.SIGKILL)
+                except OSError:
+                    pass
+                try:
+                    proc.wait(timeout=1.0)
+                except subprocess.TimeoutExpired:
+                    pass
+            for stream in (proc.stdout, proc.stderr):
+                if stream is not None:
+                    try:
+                        stream.close()
+                    except OSError:
+                        pass
+
+
+def check_mcp() -> list[CheckResult]:
+    try:
+        timeout = float(os.environ.get("SBX_DOCTOR_MCP_TIMEOUT", "10"))
+    except ValueError:
+        timeout = 10.0
+    servers, results = discover_mcp_servers()
+    if not servers and not results:
+        return [CheckResult("mcp", "discovery", "SKIP", "No stdio MCP servers configured")]
+    for server in servers:
+        results.append(probe_mcp_server(server, timeout=timeout))
+    return results
+
+
+GROUP_RUNNERS = {
+    "shell": check_shell,
+    "system": check_system,
+    "tools": check_tools,
+    "browser": check_browser,
+    "mcp": check_mcp,
+}
+
+
+def build_report(selected_groups: list[str], share: bool = False) -> dict[str, Any]:
+    checks: list[CheckResult] = []
+    for group in selected_groups:
+        checks.extend(GROUP_RUNNERS[group]())
+
+    counts = {"pass": 0, "warn": 0, "fail": 0, "skip": 0}
+    for check in checks:
+        counts[check.status.lower()] += 1
+    counts["total"] = len(checks)
+
+    report: dict[str, Any] = {
+        "version": VERSION,
+        "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+        "redacted": False,
+        "summary": counts,
+        "ok": counts["fail"] == 0,
+        "checks": [c.to_dict() for c in checks],
+    }
+    if share:
+        report = redact_report(report)
+    return report
+
+
+def format_table(report: dict[str, Any]) -> str:
+    checks = report["checks"]
+    if not checks:
+        return "No checks executed."
+    group_w = max(len("GROUP"), *(len(c["group"]) for c in checks))
+    name_w = max(len("CHECK"), *(len(c["name"]) for c in checks))
+    status_w = 6
+    lines = [
+        f"{'GROUP':<{group_w}}  {'CHECK':<{name_w}}  {'STATUS':<{status_w}}  SUMMARY",
+        f"{'-' * group_w}  {'-' * name_w}  {'-' * status_w}  {'-' * 40}",
+    ]
+    for c in checks:
+        lines.append(f"{c['group']:<{group_w}}  {c['name']:<{name_w}}  {c['status']:<{status_w}}  {c['summary']}")
+        if c.get("detail") and c["status"] in ("WARN", "FAIL"):
+            lines.append(f"{'':<{group_w}}  {'':<{name_w}}  {'':<{status_w}}  detail: {c['detail']}")
+    s = report["summary"]
+    lines.append("")
+    lines.append(
+        f"Summary: {s['pass']} passed, {s['warn']} warned, {s['fail']} failed, {s['skip']} skipped ({s['total']} total)"
+        + (" [redacted]" if report.get("redacted") else "")
+    )
+    return "\n".join(lines)
+
+
+def parse_only_groups(raw_values: list[str] | None) -> list[str]:
+    if not raw_values:
+        return list(GROUPS)
+    selected: list[str] = []
+    seen: set[str] = set()
+    for raw in raw_values:
+        for item in raw.split(","):
+            group = item.strip().lower()
+            if not group:
+                continue
+            if group not in GROUPS:
+                raise ValueError(f"Unknown check group {group!r}; choose from: {', '.join(GROUPS)}")
+            if group not in seen:
+                seen.add(group)
+                selected.append(group)
+    if not selected:
+        raise ValueError(f"No valid check groups supplied; choose from: {', '.join(GROUPS)}")
+    return selected
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        prog="sbx-doctor",
+        description="Run sandbox health diagnostics across shell, system, tools, browser CDP, and stdio MCP servers.",
+    )
+    parser.add_argument("--json", action="store_true", help="Emit structured JSON instead of a table.")
+    parser.add_argument(
+        "--share",
+        action="store_true",
+        help="Redact private keys, tokens, API keys, emails, IPs, MACs, usernames, hostnames, and high-entropy strings.",
+    )
+    parser.add_argument(
+        "--only",
+        action="append",
+        metavar="GROUP",
+        help="Run only selected check group(s): shell, system, tools, browser, mcp (comma-separated or repeatable).",
+    )
+    args = parser.parse_args(argv)
+
+    try:
+        selected_groups = parse_only_groups(args.only)
+    except ValueError as exc:
+        print(f"sbx-doctor: {exc}", file=sys.stderr)
+        return 2
+
+    report = build_report(selected_groups, share=args.share)
+    if args.json:
+        print(json.dumps(report, indent=2))
+    else:
+        print(format_table(report))
+    return 0 if report["ok"] else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

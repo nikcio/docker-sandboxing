@@ -35,6 +35,7 @@ kits:
   - ./mixins-v3/playwright
   # Repo tooling
   - ./mixins-v3/sbx
+  - ./mixins-v3/doctor
   - ./mixins-v3/herdr
   - ./mixins-v3/omnium
   - ./mixins-v3/nikcio-openapi-codegen

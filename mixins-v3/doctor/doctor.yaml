@@ -1,0 +1,27 @@
+# syntax=docker/sandbox-kit:3
+schemaVersion: "3"
+kind: mixin
+displayName: Sandbox Doctor
+description: Adds the sbx-doctor diagnostic CLI for checking shell, system, tools, browser CDP, and stdio MCP servers.
+
+provides:
+  - doctor
+
+version: "1.0.0"
+
+dockerfile: doctor.dockerfile
+
+capabilities:
+  - type: com.docker.sandbox/agent-context@1
+    optional: true
+    config: &agent-context
+      content: |
+        This sandbox includes `sbx-doctor` to diagnose the runtime environment:
+
+        - Run `sbx-doctor` for a human-readable health table, or `sbx-doctor --json` for structured output.
+        - Narrow checks with `--only <group>` (`shell`, `system`, `tools`, `browser`, `mcp`; comma-separated or repeatable).
+        - Use `sbx-doctor --share` before pasting output externally to redact keys, tokens, emails, IPs, MACs, usernames, hostnames, and high-entropy strings.
+        - Exit code is `0` when no check fails (`PASS`, `WARN`, or `SKIP`) and `1` if any check reports `FAIL`.
+  - type: com.docker.sandbox/agent-context@2
+    optional: true
+    config: *agent-context
