@@ -13,7 +13,7 @@ dockerfile: opencode-image-paste.dockerfile
 capabilities:
   - type: com.docker.sandbox/lifecycle@1
     config:
-      startup:
+      install:
         - command: |
             dir="${XDG_CONFIG_HOME:-$HOME/.config}/opencode/plugins"
             target="$dir/sbx-image-paste"

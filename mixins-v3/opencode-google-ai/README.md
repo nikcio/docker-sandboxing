@@ -1,6 +1,6 @@
 # opencode-google-ai (v3)
 
-Google AI Ultra model provider for OpenCode: a lifecycle startup hook that
+Google AI Ultra model provider for OpenCode: a lifecycle install hook that
 enables the `google-ai-plan` provider in the global opencode config, plus
 the egress the Google sign-in and Gemini inference need. No API key is
 required when you have a Google AI Ultra plan.
@@ -24,9 +24,9 @@ kits:
 ```
 
 Works on its own: the provider config is merged straight into the global
-`~/.config/opencode/opencode.json(c)` (created if missing) at every start,
-so it composes with the `opencode` mixin but also works when opencode was
-installed by any other means.
+`${XDG_CONFIG_HOME:-$HOME/.config}/opencode/opencode.json(c)` (created if
+missing) at sandbox creation, so it composes with the `opencode` mixin
+but also works when opencode was installed by any other means.
 
 Use either this mixin or
 [`opencode-google-gemini-api`](../opencode-google-gemini-api/README.md) for
@@ -40,10 +40,11 @@ Google, not both: the API-key mixin's proxy injection targets the same
   callback that the host browser cannot reach inside the sandbox VM, copy
   the final `http://127.0.0.1:...` redirect URL from your browser's address
   bar and paste it into `/connect`. The token stays inside the sandbox VM.
-- **Provider config.** The startup hook merges
+- **Provider config.** The install hook merges
   `"enabled_providers": ["google-ai-plan"]` into the global
-  `~/.config/opencode/opencode.json(c)` (creating it if missing) at every
-  start. It is idempotent and never touches keys owned by other mixins.
+  `${XDG_CONFIG_HOME:-$HOME/.config}/opencode/opencode.json(c)` (creating
+  it if missing) at sandbox creation. It is idempotent and never touches
+  keys owned by other mixins.
 
 ## Runtime egress
 

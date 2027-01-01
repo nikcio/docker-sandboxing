@@ -4,8 +4,9 @@ Enforces the no-`.env` policy in the workspace: secrets in `.env` files
 must never reach the sandbox, where the agent can read them.
 
 Declaration-only: no image content, no build args, nothing to build. The
-guard is a `com.docker.sandbox/lifecycle@1` startup hook that runs
-before the agent starts, on every boot.
+guard runs as both a `com.docker.sandbox/lifecycle@1` `install` hook
+(blocking sandbox creation before the agent launches) and a `startup` hook
+(re-checking on every boot).
 
 ## Build / use
 

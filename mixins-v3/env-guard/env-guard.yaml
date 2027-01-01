@@ -1,13 +1,14 @@
 # syntax=docker/sandbox-kit:3
 # Workspace .env guard: the workspace must never contain a .env file.
 #
-# Ships as a lifecycle startup hook (runs before the agent starts, every
-# boot). What counts: the literal name .env plus the dotenv variants
-# loaders pick up (.env.local, .env.production, ...). Symlinks count too,
-# since a committed .env symlink to a host-side file would otherwise slip
-# past `-type f` and be read by the agent. The clone-mode deletion uses
-# rm -f -- on the found path only (never the symlink's target): deleting
-# a symlink removes the link, not the file it points at.
+# Ships as both a lifecycle install hook (blocks sandbox creation before the
+# agent launches) and a startup hook (re-checks on every boot). What counts:
+# the literal name .env plus the dotenv variants loaders pick up (.env.local,
+# .env.production, ...). Symlinks count too, since a committed .env symlink
+# to a host-side file would otherwise slip past `-type f` and be read by the
+# agent. The clone-mode deletion uses rm -f -- on the found path only (never
+# the symlink's target): deleting a symlink removes the link, not the file it
+# points at.
 #
 # No network rules: capability egress comes from the other mixins.
 schemaVersion: "3"
@@ -19,8 +20,9 @@ version: "1.0.0"
 capabilities:
   - type: com.docker.sandbox/lifecycle@1
     config:
-      startup:
-        - command:
+      install:
+        - &env-guard-check
+          command:
             - sh
             - -c
             - |
@@ -68,3 +70,5 @@ capabilities:
           description: >
             Enforce the no-.env policy (clone mode removes offenders from
             the sandbox-local copy; direct mode refuses to start)
+      startup:
+        - *env-guard-check

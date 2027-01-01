@@ -2,9 +2,9 @@
 
 Installs the [`gh-pr-artifact`](https://github.com/github/gh-pr-artifact)
 GitHub CLI extension for pull request artifacts (Markdown and embedded HTML
-documents, including image and video attachments) and its agent skill into
-the agent home at startup when they are missing. `gh` itself ships with the
-base image — this mixin does not install it.
+documents, including image and video attachments) and exposes its agent
+skill via `com.docker.sandbox/agent-skill@1`. Both are baked into the
+mixin image at build time; `gh` itself ships with the base image.
 
 Pull request artifacts are a GitHub public preview feature; the account
 using the credential must have "Pull Request Artifacts" enabled in its
@@ -23,7 +23,7 @@ kits:
 For local development, point `--kit` at the directory instead:
 `sbx run <agent> . --kit ./mixins-v3/gh-pr-artifact`.
 
-## Arguments
+## Build arguments
 
 | Argument | Default | Description |
 | -------- | ------- | ----------- |
@@ -37,16 +37,21 @@ For local development, point `--kit` at the directory instead:
   the real header on requests to the GitHub domains. The mixin declares no
   credential of its own because composition rejects two artifacts defining
   the same service.
-- **Startup hook.** Runs as the agent user on every boot, checks whether
-  the extension is installed and whether the skill exists at user scope for
-  universal or OpenCode, and runs
-  `gh extension install github/gh-pr-artifact` and
-  `gh skill install github/gh-pr-artifact gh-pr-artifact --agent universal
-  --scope user` when they are missing (pinning both with `--pin` when
-  `ghPrArtifactVersion` is not `latest`). Existing installations are left
-  untouched, preserving user-installed or upgraded copies. Failures log a
-  warning instead of blocking the sandbox start.
-- **Usage.** Once installed, publish an artifact with
+- **Image build.** `gh-pr-artifact.dockerfile` resolves
+  `ghPrArtifactVersion` (`latest` via the GitHub releases redirect) and
+  stages the multi-arch binary and `manifest.yml` under
+  `/opt/gh-extensions/gh-pr-artifact`, plus the matching tag's
+  `skills/gh-pr-artifact` directory under
+  `/usr/share/sbx-skills/gh-pr-artifact`.
+- **Agent skill.** Declares `com.docker.sandbox/agent-skill@1` (`optional:
+  true`) pointing at `/usr/share/sbx-skills/gh-pr-artifact` so compatible
+  runtimes attach the skill natively without a startup download.
+- **Install hook.** Copies `/opt/gh-extensions/gh-pr-artifact` into
+  `${XDG_DATA_HOME:-$HOME/.local/share}/gh/extensions/gh-pr-artifact` at
+  sandbox creation (updating `manifest.yml`'s `path:` when the data dir
+  differs from `/home/agent/.local/share`), with zero network calls and
+  before the agent launches. Existing installations are left untouched.
+- **Usage.** Publish an artifact with
   `gh pr-artifact publish <pr> report.md --attach image.png`, list with
   `gh pr-artifact list <pr>`, and view with `gh pr-artifact view <pr> <n>`.
 
@@ -54,5 +59,5 @@ For local development, point `--kit` at the directory instead:
 
 | Domain | Why |
 | ------ | --- |
-| `github.com`, `*.github.com` | `gh` API calls, extension/skill installs, artifact writes |
+| `github.com`, `*.github.com` | `gh` API calls, artifact writes |
 | `*.githubusercontent.com` | Raw content, avatars, release and attachment assets |

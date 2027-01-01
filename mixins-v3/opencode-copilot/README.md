@@ -1,6 +1,6 @@
 # opencode-copilot (v3)
 
-GitHub Copilot model provider for OpenCode: a lifecycle startup hook that
+GitHub Copilot model provider for OpenCode: a lifecycle install hook that
 enables the `github-copilot` provider in the global opencode config, plus
 the egress the OAuth device-flow sign-in needs. Runs the agent on your
 Copilot subscription instead of an API key.
@@ -24,10 +24,10 @@ kits:
 ```
 
 Works on its own: the provider config is merged straight into the global
-`~/.config/opencode/opencode.json(c)` (created if missing) at every
-start, so it composes with the `opencode` mixin but also works when
-opencode was installed by any other means. Composing both provider
-mixins is fine: each only touches its own keys.
+`${XDG_CONFIG_HOME:-$HOME/.config}/opencode/opencode.json(c)` (created if
+missing) at sandbox creation, so it composes with the `opencode` mixin
+but also works when opencode was installed by any other means. Composing
+both provider mixins is fine: each only touches its own keys.
 
 Full sign-in walkthrough: [docs/copilot-setup.md](../../docs/copilot-setup.md).
 
@@ -37,10 +37,11 @@ Full sign-in walkthrough: [docs/copilot-setup.md](../../docs/copilot-setup.md).
   `github.com/login/device` in your host browser. The token is stored
   inside the VM at `~/.local/share/opencode/auth.json`. There is no
   proxy-managed secret (unlike the `opencode-zeldoc` mixin).
-- **Provider config.** The startup hook merges
+- **Provider config.** The install hook merges
   `"enabled_providers": ["github-copilot"]` into the global
-  `~/.config/opencode/opencode.json(c)` (creating it if missing) at every
-  start. It is idempotent and never touches keys owned by other mixins.
+  `${XDG_CONFIG_HOME:-$HOME/.config}/opencode/opencode.json(c)` (creating
+  it if missing) at sandbox creation. It is idempotent and never touches
+  keys owned by other mixins.
 
 ## Runtime egress
 

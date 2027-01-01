@@ -5,7 +5,7 @@ work in Docker Sandboxes. This mixin supplies a local OpenCode TUI plugin that
 instead reads screenshots from Docker Sandboxes' PNG clipboard bridge and
 inserts them into the OpenCode prompt. The plugin is baked into the mixin layer
 at image build and linked into the agent's OpenCode plugins directory at
-startup. Remove this mixin if the built-in image paste starts working.
+sandbox creation. Remove this mixin if the built-in image paste starts working.
 
 ## Build / use
 
@@ -73,7 +73,7 @@ To fix this, edit your VS Code keybindings:
 
 - **Baked plugin.** `sbx-image-paste/tui.js` is copied into the mixin layer
   under `/opt/opencode-image-paste/sbx-image-paste` at build time.
-- **Startup link.** A lifecycle startup hook creates
+- **Install link.** A lifecycle install hook creates
   `${XDG_CONFIG_HOME:-$HOME/.config}/opencode/plugins` and symlinks
   `sbx-image-paste` to the baked plugin directory when that path does not
   already exist. An existing plugin copy or symlink is left untouched.

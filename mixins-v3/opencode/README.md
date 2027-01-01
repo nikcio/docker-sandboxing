@@ -1,9 +1,9 @@
 # opencode (v3)
 
 OpenCode 2 baked into the mixin layer at image build (free models
-disabled by default), the permissive opencode config written as a
-lifecycle file, sandbox MCP gateway registration at startup, and the
-locale env the template images ship none of.
+disabled by default), the permissive opencode config merged at sandbox
+creation via an install hook, sandbox MCP gateway registration at startup,
+and the locale env the template images ship none of.
 
 ## Build / use
 
@@ -50,14 +50,16 @@ kits:
   claim `/home/agent` paths the base or the agent user owns); a symlink
   in `/usr/local/bin` puts `opencode` on PATH. No Node.js/nvm involved:
   the installer ships a standalone binary.
-- **Base config.** A permissive comment-free
-  `~/.config/opencode/opencode.json` (edit/bash/webfetch allowed, because
-  the sandbox is the isolation boundary) is written at startup as a
-  `lifecycle@1` `files:` entry with `overwrite: false` — the agent's own
-  config, or a local override, is never clobbered on a recreate.
+- **Base config.** A permissive comment-free default config
+  (`autoupdate`, `share`, `permissions` — edit/bash/webfetch allowed,
+  because the sandbox is the isolation boundary) is merged into
+  `${XDG_CONFIG_HOME:-$HOME/.config}/opencode/opencode.json(c)` at sandbox
+  creation by an install hook. Existing keys (including
+  `enabled_providers`, `plugin`, or user overrides) are preserved, and
+  running before agent launch avoids races with provider mixins.
 - **Free models.** OpenCode's free models are hidden by default via the
   image environment (`OPENCODE_DISABLE_FREE_MODELS=1`). Set the
-  `freeModels` arg to `true` to leave them enabled; the startup hook then
+  `freeModels` arg to `true` to leave them enabled; an install hook then
   also adds the `opencode` provider to `enabled_providers`, so composing
   explicit provider mixins (which restrict that list) does not hide the
   free models. See

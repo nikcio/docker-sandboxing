@@ -29,7 +29,52 @@ dockerfile: opencode.dockerfile
 capabilities:
   - type: com.docker.sandbox/lifecycle@1
     config:
-      startup:
+      install:
+        - command: |
+            # Merge defaults into existing config rather than seeding via
+            # lifecycle files:, which runs after install hooks and would be
+            # skipped whenever a provider mixin creates opencode.json first.
+            command -v jq > /dev/null || { echo "ERROR [opencode]: jq is not installed" >&2; exit 1; }
+            dir="${XDG_CONFIG_HOME:-$HOME/.config}/opencode"
+            file="$dir/opencode.json"
+            if [ ! -f "$file" ] && [ -f "$dir/opencode.jsonc" ]; then file="$dir/opencode.jsonc"; fi
+            mkdir -p "$dir"
+            [ -f "$file" ] || printf '{}\n' > "$file"
+            tmp="$(mktemp "$dir/.opencode.XXXXXX")"
+            trap 'rm -f "$tmp"' EXIT
+            if jq -e '
+              if type == "object" then
+                ."$schema" = (if has("$schema") then ."$schema" else "https://opencode.ai/config.json" end)
+                | .autoupdate = (if has("autoupdate") then .autoupdate else false end)
+                | .share = (if has("share") then .share else "disabled" end)
+                | .permissions = (if has("permissions") then .permissions else [
+                    { "action": "edit", "resource": "*", "effect": "allow" },
+                    { "action": "read", "resource": "*", "effect": "allow" },
+                    { "action": "shell", "resource": "*", "effect": "allow" },
+                    { "action": "webfetch", "resource": "*", "effect": "allow" },
+                    { "action": "glob", "resource": "*", "effect": "allow" },
+                    { "action": "grep", "resource": "*", "effect": "allow" },
+                    { "action": "question", "resource": "*", "effect": "allow" },
+                    { "action": "skill", "resource": "*", "effect": "allow" },
+                    { "action": "subagent", "resource": "*", "effect": "allow" },
+                    { "action": "todowrite", "resource": "*", "effect": "allow" },
+                    { "action": "external_directory", "resource": "*", "effect": "allow" },
+                    { "action": "websearch", "resource": "*", "effect": "deny" }
+                  ] end)
+              else
+                error("expected object")
+              end
+            ' "$file" > "$tmp" 2> /dev/null; then
+              if ! cmp -s "$file" "$tmp"; then
+                chmod --reference="$file" "$tmp" 2> /dev/null || chmod 0644 "$tmp"
+                mv -f "$tmp" "$file"
+              fi
+            else
+              echo "WARNING [opencode]: could not update $file (invalid JSON?): leaving it untouched" >&2
+            fi
+          user: "agent"
+          env: [XDG_CONFIG_HOME]
+          description: Merge permissive OpenCode defaults into ~/.config/opencode/opencode.json(c) when absent
         - command: |
             # Explicit provider mixins write enabled_providers, which makes
             # OpenCode show only the listed providers and hides the built-in
@@ -40,7 +85,7 @@ capabilities:
               *) exit 0 ;;
             esac
             command -v jq > /dev/null || { echo "ERROR [free-models]: jq is not installed" >&2; exit 1; }
-            dir="$HOME/.config/opencode"
+            dir="${XDG_CONFIG_HOME:-$HOME/.config}/opencode"
             file="$dir/opencode.json"
             if [ ! -f "$file" ] && [ -f "$dir/opencode.jsonc" ]; then file="$dir/opencode.jsonc"; fi
             mkdir -p "$dir"
@@ -62,8 +107,9 @@ capabilities:
               echo "WARNING [free-models]: could not update $file: leaving it untouched" >&2
             fi
           user: "agent"
-          env: [OPENCODE_DISABLE_FREE_MODELS]
+          env: [OPENCODE_DISABLE_FREE_MODELS, XDG_CONFIG_HOME]
           description: Enable the opencode provider for free models when freeModels is true
+      startup:
         - command: |
             # Wire the sandbox MCP gateway when the runtime provides one (no-op
             # when MCP is disabled). Matches the built-in kits' mcp-gateway
@@ -111,32 +157,6 @@ capabilities:
           user: "agent"
           env: [MCP_GATEWAY_URL, MCP_SENTINEL_TOKEN_NAME]
           description: Register the sandbox MCP gateway in ~/.config/opencode/opencode.json(c) when MCP_GATEWAY_URL is set
-      files:
-        # overwrite: false preserves any user or local override config.
-        - path: /home/agent/.config/opencode/opencode.json
-          mode: "0644"
-          overwrite: false
-          description: Permissive OpenCode config (sandbox is the isolation boundary)
-          content: |
-            {
-              "$schema": "https://opencode.ai/config.json",
-              "autoupdate": false,
-              "share": "disabled",
-              "permissions": [
-                { "action": "edit", "resource": "*", "effect": "allow" },
-                { "action": "read", "resource": "*", "effect": "allow" },
-                { "action": "shell", "resource": "*", "effect": "allow" },
-                { "action": "webfetch", "resource": "*", "effect": "allow" },
-                { "action": "glob", "resource": "*", "effect": "allow" },
-                { "action": "grep", "resource": "*", "effect": "allow" },
-                { "action": "question", "resource": "*", "effect": "allow" },
-                { "action": "skill", "resource": "*", "effect": "allow" },
-                { "action": "subagent", "resource": "*", "effect": "allow" },
-                { "action": "todowrite", "resource": "*", "effect": "allow" },
-                { "action": "external_directory", "resource": "*", "effect": "allow" },
-                { "action": "websearch", "resource": "*", "effect": "deny" }
-              ]
-            }
 
   - type: com.docker.sandbox/network-policy@1
     config:

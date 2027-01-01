@@ -8,10 +8,10 @@ version: "1.0.0"
 capabilities:
   - type: com.docker.sandbox/lifecycle@1
     config:
-      startup:
+      install:
         - command: |
             command -v jq > /dev/null || { echo "ERROR [chatgpt]: jq is not installed" >&2; exit 1; }
-            dir="$HOME/.config/opencode"
+            dir="${XDG_CONFIG_HOME:-$HOME/.config}/opencode"
             file="$dir/opencode.json"
             if [ ! -f "$file" ] && [ -f "$dir/opencode.jsonc" ]; then file="$dir/opencode.jsonc"; fi
             mkdir -p "$dir"
@@ -27,6 +27,7 @@ capabilities:
               echo "WARNING [chatgpt]: could not update $file (invalid JSON?): leaving untouched" >&2
             fi
           user: "agent"
+          env: [XDG_CONFIG_HOME]
           description: Enable the openai provider in ~/.config/opencode/opencode.json(c)
 
   - type: com.docker.sandbox/network-policy@1
