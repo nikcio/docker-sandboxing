@@ -1,0 +1,102 @@
+# syntax=docker/sandbox-kit:3
+schemaVersion: "3"
+kind: mixin
+displayName: CDP Browser
+description: Runs a persistent Chromium instance exposed over CDP with its profile stored on a volume.
+
+args:
+  cdpPort:
+    default: "9222"
+    pattern: '^[0-9]+$'
+    description: Localhost port for the Chrome DevTools Protocol endpoint.
+  profileSize:
+    default: "1g"
+    pattern: '^[0-9]+(\.[0-9]+)?[kKmMgGtT]i?[bB]?$'
+    description: Persistent volume size for the browser profile directory.
+  autoStart:
+    default: "true"
+    pattern: '^(true|false)$'
+    description: Start the CDP browser automatically during sandbox startup.
+
+provides:
+  - cdp-browser
+
+requires:
+  - playwright
+
+version: "1.0.0"
+
+dockerfile: cdp-browser.dockerfile
+
+capabilities:
+  - type: com.docker.sandbox/volume@1
+    config:
+      path: /home/agent/.cache/cdp-browser
+      size: ${{ kit.args.profileSize }}
+
+  - type: com.docker.sandbox/lifecycle@1
+    config:
+      install:
+        - command:
+            - sh
+            - -c
+            - |
+              set -eu
+              mkdir -p /home/agent/.cache/cdp-browser/profile
+              chown -R 1000:1000 /home/agent/.cache/cdp-browser
+          user: "0"
+          description: Ensure the persistent CDP browser profile directory exists and is owned by agent
+
+      startup:
+        - command:
+            - sh
+            - -c
+            - |
+              set -e
+              if [ '${{ kit.args.autoStart }}' != "true" ]; then
+                exit 0
+              fi
+              # Non-login startup hooks skip /etc/profile.d and BASH_ENV, so
+              # source the Playwright library and browser environment explicitly.
+              if [ -r /etc/sandbox-persistent.sh ]; then
+                . /etc/sandbox-persistent.sh
+              fi
+              if [ -r /etc/profile.d/sbx-v3-playwright.sh ]; then
+                case ":${LD_LIBRARY_PATH:-}:" in
+                  *:/opt/ms-playwright-deps/lib:*) ;;
+                  *) . /etc/profile.d/sbx-v3-playwright.sh ;;
+                esac
+              fi
+              if [ -r /etc/profile.d/playwright-env.sh ] && [ -z "${PLAYWRIGHT_BROWSERS_PATH:-}" ]; then
+                . /etc/profile.d/playwright-env.sh
+              fi
+              exec sbx-cdp-browser start --port '${{ kit.args.cdpPort }}'
+          user: "agent"
+          env: [PLAYWRIGHT_BROWSERS_PATH, SBX_CDP_NO_SANDBOX]
+          description: Start the persistent CDP browser when autoStart is enabled
+
+  - type: com.docker.sandbox/agent-context@1
+    optional: true
+    config: &agent-context
+      content: |
+        ## CDP Browser
+
+        A persistent Chromium browser is available at
+        `http://127.0.0.1:${{ kit.args.cdpPort }}` for tools such as
+        `chromium.connectOverCDP("http://127.0.0.1:${{ kit.args.cdpPort }}")`.
+
+        - The browser profile persists across sandbox restarts and recreates
+          under `/home/agent/.cache/cdp-browser` (profile data in
+          `/home/agent/.cache/cdp-browser/profile`).
+        - Manage the browser with `sbx-cdp-browser status`, `sbx-cdp-browser ws-url`,
+          `sbx-cdp-browser start`, `sbx-cdp-browser stop`, or
+          `sbx-cdp-browser restart`.
+        - To sign in interactively on a virtual desktop, run
+          `sbx-cdp-browser stop` and `sbx-cdp-browser start --headed` (requires
+          full Chromium and a `DISPLAY` server).
+        - Run `sbx-cdp-browser stop` before inspecting or backing up the
+          profile so cookies and SQLite state flush cleanly.
+
+  - type: com.docker.sandbox/agent-context@2
+    optional: true
+    config: *agent-context
